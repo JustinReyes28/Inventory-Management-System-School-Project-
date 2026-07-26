@@ -1,2 +1,70 @@
-﻿/* bootstrap-overrides.css */
+/* Bootstrap 5 Specific Overrides */
 
+/* Teal Button Styling */
+.btn-teal {
+    background-color: var(--accent-teal);
+    border-color: var(--accent-teal);
+    color: #ffffff;
+}
+
+.btn-teal:hover, .btn-teal:focus {
+    background-color: var(--accent-teal-hover);
+    border-color: var(--accent-teal-hover);
+    color: #ffffff;
+}
+
+.btn-outline-teal {
+    color: var(--accent-teal);
+    border-color: var(--accent-teal);
+}
+
+.btn-outline-teal:hover {
+    background-color: var(--accent-teal);
+    border-color: var(--accent-teal);
+    color: #ffffff;
+}
+
+/* Form Control Focus Ring */
+.form-control:focus, .form-select:focus {
+    border-color: var(--accent-teal);
+    box-shadow: 0 0 0 0.25rem rgba(32, 201, 166, 0.25);
+}
+
+/* Custom Badges */
+.badge-admin {
+    background-color: rgba(32, 201, 166, 0.15);
+    color: #0d9488;
+    border: 1px solid rgba(32, 201, 166, 0.3);
+}
+
+.badge-employee {
+    background-color: rgba(99, 102, 241, 0.15);
+    color: #4f46e5;
+    border: 1px solid rgba(99, 102, 241, 0.3);
+}
+
+/* Dark Mode Table Overrides */
+body.dark-mode .table {
+    color: var(--text-color);
+    border-color: var(--card-border);
+}
+
+body.dark-mode .table-hover tbody tr:hover {
+    color: var(--text-color);
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+body.dark-mode .dropdown-menu {
+    background-color: var(--card-bg);
+    border-color: var(--card-border);
+    color: var(--text-color);
+}
+
+body.dark-mode .dropdown-item {
+    color: var(--text-color);
+}
+
+body.dark-mode .dropdown-item:hover {
+    background-color: var(--sidebar-hover);
+    color: var(--text-color);
+}
