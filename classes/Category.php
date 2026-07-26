@@ -1,0 +1,3 @@
+﻿<?php
+// Category.php class
+
