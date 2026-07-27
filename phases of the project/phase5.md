@@ -1,5 +1,5 @@
 Phase 5: Product & Category Management (CRUD)
-Objective: Implement full Create, Read, Update, Delete functionality for Items and Categories using AJAX and Bootstrap Modals.
+Objective: Implement full Create, Read, Update, Delete functionality for Items and Categories using AJAX and Tailwind CSS Modals.
 Files to Create/Modify:
 [MODIFY] classes/Item.php, [MODIFY] classes/Category.php (Full CRUD methods)
 [NEW] controllers/ItemController.php, [NEW] controllers/CategoryController.php
@@ -12,7 +12,7 @@ AJAX Endpoints:
 ajax/items.php: Handle GET (list/search/filter) and POST (create/update/delete). Validate CSRF token on POST.
 ajax/categories.php: Same structure for categories.
 Views:
-views/items.php: Bootstrap DataTable with search/filter. Include "Add Item" button. Create hidden Bootstrap Modals for Add/Edit forms.
+views/items.php: Tailwind CSS Data Table with search/filter. Include "Add Item" button. Create hidden Tailwind CSS Modals for Add/Edit forms.
 views/categories.php: Similar table and modals for categories.
 public/js/main.js:
 Write functions to open modals, populate edit forms with existing data, and handle form submissions via fetch().

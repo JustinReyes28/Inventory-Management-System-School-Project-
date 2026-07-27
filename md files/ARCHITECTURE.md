@@ -2,7 +2,7 @@
 
 ## System Overview
 
-This document describes the architecture of the PHP/Bootstrap web application, including component relationships, data flow patterns, and design decisions.
+This document describes the architecture of the PHP/tailwind web application, including component relationships, data flow patterns, and design decisions.
 
 ## High-Level Architecture
 
@@ -34,6 +34,7 @@ This document describes the architecture of the PHP/Bootstrap web application, i
 ## Component Architecture
 
 ### Frontend Layer
+
 ```
 src/
 ├── components/          # Reusable UI components
@@ -52,6 +53,7 @@ src/
 ```
 
 ### Backend Layer
+
 ```
 src/
 ├── config/              # Configuration
@@ -67,6 +69,7 @@ src/
 ## Data Flow
 
 ### Request Flow
+
 ```
 1. Browser Request
    ↓
@@ -86,6 +89,7 @@ src/
 ```
 
 ### Form Submission Flow
+
 ```
 1. User fills form
    ↓
@@ -107,6 +111,7 @@ src/
 ## Database Design
 
 ### Entity Relationship (Example)
+
 ```
 ┌─────────────┐     ┌─────────────┐
 │   users     │     │   posts     │
@@ -122,6 +127,7 @@ src/
 ## Security Architecture
 
 ### Authentication Flow
+
 ```
 1. User submits credentials
    ↓
@@ -139,6 +145,7 @@ src/
 ```
 
 ### Security Layers
+
 1. **Input Validation**: Client-side + server-side
 2. **SQL Injection Prevention**: Prepared statements
 3. **XSS Prevention**: Output escaping
@@ -148,12 +155,14 @@ src/
 ## Error Handling
 
 ### PHP Error Levels
+
 - `E_ERROR` - Fatal errors
 - `E_WARNING` - Warnings
 - `E_NOTICE` - Notices
 - `E_DEPRECATED` - Deprecated code
 
 ### Error Response Format
+
 ```json
 {
   "success": false,

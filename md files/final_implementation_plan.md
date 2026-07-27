@@ -1,10 +1,10 @@
-# Dashboard UI — High-Fidelity Bootstrap Implementation Plan
+# Dashboard UI — High-Fidelity tailwind Implementation Plan
 
 ## Background
 
 The project is a PHP/MySQL Inventory Management System running on XAMPP. The database schema is fully defined (`inventory_system.sql`) with tables: `users`, `roles`, `items`, `categories`, `batches`, and `activity_log`. All PHP files are currently **empty stubs** — the entire application needs to be built from scratch.
 
-This plan covers building the full **working UI** of the system: a real, fully-functional, high-fidelity AdminLTE-style Bootstrap 5 dashboard with backend PHP/MySQL integration, not just a static mockup.
+This plan covers building the full **working UI** of the system: a real, fully-functional, high-fidelity AdminLTE-style tailwind 5 dashboard with backend PHP/MySQL integration, not just a static mockup.
 
 ---
 
@@ -25,7 +25,7 @@ This plan covers building the full **working UI** of the system: a real, fully-f
 
 1. **MySQL credentials**: Are the defaults (`root`, empty password, `127.0.0.1`, port `3306`) correct for your XAMPP setup?
 2. **Expiry Batches view**: Should this be a separate page (`/views/batches.php`) or a tab within the Dashboard?
-3. **Chart library**: Should stock/category charts use **Chart.js** (CDN) or **ApexCharts**? Chart.js is lighter and more common with Bootstrap.
+3. **Chart library**: Should stock/category charts use **Chart.js** (CDN) or **ApexCharts**? Chart.js is lighter and more common with tailwind.
 4. **Dark mode**: NO DARKMODE
 
 ---
@@ -151,7 +151,7 @@ This plan covers building the full **working UI** of the system: a real, fully-f
 
 Master layout with:
 
-- `<head>`: Bootstrap 5 CDN, Bootstrap Icons CDN, Chart.js CDN, Google Font (Inter), custom CSS links
+- `<head>`: tailwind 5 CDN, tailwind Icons CDN, Chart.js CDN, Google Font (Inter), custom CSS links
 - **Sidebar** (dark charcoal `#1e2330`):
   - Logo + "InvControl System" title
   - User avatar + name + role badge
@@ -165,7 +165,7 @@ Master layout with:
   - User dropdown (profile, logout)
 - `<main>` content slot
 - Footer
-- `<script>` section: Bootstrap JS, Chart.js init, AJAX calls
+- `<script>` section: tailwind JS, Chart.js init, AJAX calls
 
 #### [MODIFY] [views/header.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/header.php)
 
@@ -199,7 +199,7 @@ The main dashboard content:
 #### [MODIFY] [views/items.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/items.php)
 
 - Product Management CRUD page
-- Bootstrap table with search/filter, Add/Edit/Delete modals (AJAX-powered)
+- tailwind table with search/filter, Add/Edit/Delete modals (AJAX-powered)
 - Columns: SKU, Name, Category, Price, Qty, Low Stock Threshold, Actions
 
 #### [MODIFY] [views/categories.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/categories.php)
@@ -240,9 +240,9 @@ Core styles:
 - Dark mode override class `.dark-mode`
 - Micro-animations: card hover lift, sidebar link hover
 
-#### [NEW] [public/css/bootstrap-overrides.css](file:///c:/xampp/htdocs/1st_term_proj_js/public/css/bootstrap-overrides.css)
+#### [NEW] [public/css/tailwind-overrides.css](file:///c:/xampp/htdocs/1st_term_proj_js/public/css/tailwind-overrides.css)
 
-- Custom Bootstrap component overrides matching the design system
+- Custom tailwind component overrides matching the design system
 
 #### [NEW] [public/js/app.js](file:///c:/xampp/htdocs/1st_term_proj_js/public/js/app.js)
 
@@ -258,8 +258,8 @@ Core styles:
 
 - CRUD modal handlers for Items, Categories, Users, Batches
 - Form validation
-- Toast notification system (Bootstrap toasts)
-- Confirmation dialogs (Bootstrap modals)
+- Toast notification system (tailwind toasts)
+- Confirmation dialogs (tailwind modals)
 
 ---
 
@@ -290,7 +290,7 @@ Core styles:
 | Amber card      | `linear-gradient(135deg, #f39c12, #e67e22)` |
 | Red card        | `linear-gradient(135deg, #e74c3c, #c0392b)` |
 | Font            | Inter (Google Fonts)                        |
-| Icons           | Bootstrap Icons 1.11                        |
+| Icons           | tailwind Icons 1.11                         |
 | Charts          | Chart.js 4.x                                |
 
 ---
@@ -303,7 +303,7 @@ Core styles:
 4. `index.php` — front controller/router
 5. `views/login.php` — entry gate (login page)
 6. `views/layout.php` — master layout (sidebar + navbar)
-7. `public/css/style.css` + `bootstrap-overrides.css` — design system
+7. `public/css/style.css` + `tailwind-overrides.css` — design system
 8. `views/dashboard.php` + `ajax/dashboard.php` — main dashboard
 9. `public/js/app.js` — sidebar toggle, charts, dark mode, AJAX refresh
 10. `views/items.php` + `ajax/items.php` + controllers — Product CRUD

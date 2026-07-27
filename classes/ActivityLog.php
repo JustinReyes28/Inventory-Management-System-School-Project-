@@ -28,4 +28,21 @@ class ActivityLog
         $stmt->execute();
         return $stmt->fetchAll();
     }
+
+    public function log(?int $userId, ?int $itemId, string $actionType, ?int $oldQuantity = null, ?int $newQuantity = null, ?string $description = null): bool
+    {
+        $stmt = $this->pdo->prepare('
+            INSERT INTO activity_log (user_id, item_id, action_type, old_quantity, new_quantity, description)
+            VALUES (:user_id, :item_id, :action_type, :old_quantity, :new_quantity, :description)
+        ');
+        return $stmt->execute([
+            'user_id'      => $userId,
+            'item_id'      => $itemId,
+            'action_type'  => $actionType,
+            'old_quantity' => $oldQuantity,
+            'new_quantity' => $newQuantity,
+            'description'  => $description,
+        ]);
+    }
 }
+

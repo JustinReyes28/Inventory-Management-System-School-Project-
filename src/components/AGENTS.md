@@ -7,6 +7,7 @@ This file provides specific instructions for AI assistants working on components
 ## Component Structure
 
 Each component should follow this structure:
+
 ```
 components/
 ├── component-name/
@@ -18,14 +19,17 @@ components/
 ## Naming Conventions
 
 ### Files
+
 - Use kebab-case for folder names: `user-card/`, `nav-bar/`
 - Use lowercase for files: `index.php`, `style.css`
 
 ### CSS Classes
+
 - Use BEM naming: `.block__element--modifier`
 - Prefix with component name: `.user-card__title`
 
 ### JavaScript
+
 - Use camelCase for functions and variables
 - Prefix with component name if global: `userCard.init()`
 
@@ -71,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 3. **Responsive Design**
    - Mobile-first approach
-   - Use Bootstrap grid system
+   - Use tailwind grid system
    - Test on multiple screen sizes
 
 4. **Performance**
@@ -87,20 +91,22 @@ document.addEventListener('DOMContentLoaded', function() {
 ## Common Patterns
 
 ### Form Component
+
 ```php
 <form method="POST" action="" class="component-form">
     <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
-    
+
     <div class="form-group">
         <label for="field">Label</label>
         <input type="text" id="field" name="field" class="form-control" required>
     </div>
-    
+
     <button type="submit" class="btn btn-primary">Submit</button>
 </form>
 ```
 
 ### Card Component
+
 ```php
 <div class="card component-card">
     <div class="card-header">
@@ -131,7 +137,8 @@ Before completing a component, verify:
 ## Questions?
 
 If you're unsure about component implementation:
+
 1. Check existing components for patterns
 2. Refer to main AGENTS.md for general guidelines
-3. Consult Bootstrap 5 documentation
+3. Consult tailwind 5 documentation
 4. Ask for clarification when needed

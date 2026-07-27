@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. User Dropdown Toggle (replaces Bootstrap data-bs-toggle="dropdown")
+    // 2. User Dropdown Toggle (replaces tailwind data-bs-toggle="dropdown")
     const userDropdownBtn = document.getElementById('userDropdownToggle');
     const userDropdownMenu = document.getElementById('userDropdownMenu');
 
