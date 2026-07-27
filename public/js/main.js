@@ -542,4 +542,436 @@ document.addEventListener('DOMContentLoaded', () => {
         fetchCategoryOptions();
         fetchItems();
     }
+
+    // --------------------------------------------------------
+    // 5. Batch Management Module
+    // --------------------------------------------------------
+    const batchesTableBody = document.getElementById('batchesTableBody');
+    if (batchesTableBody) {
+        let batchToDeleteId = null;
+
+        const batchModal = document.getElementById('batchModal');
+        const batchForm = document.getElementById('batchForm');
+        const batchModalTitle = document.getElementById('batchModalTitle');
+        const batchFormId = document.getElementById('batchFormId');
+        const batchItemSelect = document.getElementById('batchItemSelect');
+        const batchNumberInput = document.getElementById('batchNumberInput');
+        const batchQuantityInput = document.getElementById('batchQuantityInput');
+        const batchExpiryInput = document.getElementById('batchExpiryInput');
+        const batchItemFilter = document.getElementById('batchItemFilter');
+
+        const deleteBatchModal = document.getElementById('deleteBatchModal');
+        const deleteBatchMsg = document.getElementById('deleteBatchMsg');
+        const confirmDeleteBatchBtn = document.getElementById('confirmDeleteBatchBtn');
+
+        // Fetch items for dropdowns
+        async function fetchBatchItemOptions() {
+            try {
+                const res = await fetch('ajax/items.php?action=list');
+                const result = await res.json();
+                if (result.success) {
+                    const items = result.data || [];
+                    const options = items.map(i => `<option value="${i.id}">${escapeHtml(i.name)} (${escapeHtml(i.sku)})</option>`).join('');
+
+                    batchItemFilter.innerHTML = '<option value="">All Items</option>' + options;
+                    batchItemSelect.innerHTML = '<option value="">Select Item</option>' + options;
+                }
+            } catch (err) {
+                console.error('Error fetching items for batch dropdowns:', err);
+            }
+        }
+
+        // Fetch & render batches
+        async function fetchBatches() {
+            const itemId = batchItemFilter ? batchItemFilter.value : '';
+            const params = new URLSearchParams({ action: 'list' });
+            if (itemId) params.append('item_id', itemId);
+
+            try {
+                const res = await fetch(`ajax/batches.php?${params.toString()}`);
+                const result = await res.json();
+
+                if (result.success) {
+                    renderBatchesTable(result.data || []);
+                } else {
+                    batchesTableBody.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">${escapeHtml(result.message)}</td></tr>`;
+                }
+            } catch (err) {
+                console.error('Error fetching batches:', err);
+                batchesTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">Failed to load batches. Please try again.</td></tr>';
+            }
+        }
+
+        function getBatchStatusBadge(status) {
+            const badges = {
+                'Expired': 'bg-red-100 text-red-700',
+                'Near Expiry': 'bg-amber-100 text-amber-700',
+                'Safe': 'bg-emerald-100 text-emerald-700',
+            };
+            const classes = badges[status] || 'bg-slate-100 text-slate-700';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${classes}">${escapeHtml(status)}</span>`;
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '--';
+            const d = new Date(dateStr.replace(' ', 'T'));
+            return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function renderBatchesTable(batches) {
+            if (batches.length === 0) {
+                batchesTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">No batches found.</td></tr>';
+                return;
+            }
+
+            batchesTableBody.innerHTML = batches.map(b => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-4 py-3 font-mono text-xs text-slate-500">#${b.id}</td>
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700">${escapeHtml(b.batch_number)}</td>
+                    <td class="px-4 py-3 text-slate-700 font-medium">${escapeHtml(b.item_name)}</td>
+                    <td class="px-4 py-3 font-bold text-slate-800">${Number(b.quantity).toLocaleString()}</td>
+                    <td class="px-4 py-3 text-slate-600">${formatDate(b.expiry_date)}</td>
+                    <td class="px-4 py-3">${getBatchStatusBadge(b.status)}</td>
+                    <td class="px-4 py-3 text-slate-400 text-xs">${formatDate(b.created_at)}</td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="flex items-center justify-end gap-1">
+                            <button type="button" class="editBatchBtn text-slate-500 hover:text-teal p-1.5 rounded-lg hover:bg-teal/10 transition-colors cursor-pointer" data-id="${b.id}" title="Edit Batch">
+                                <i class="bi bi-pencil-square text-base"></i>
+                            </button>
+                            <button type="button" class="deleteBatchBtn text-slate-500 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer" data-id="${b.id}" data-number="${escapeHtml(b.batch_number)}" title="Delete Batch">
+                                <i class="bi bi-trash3 text-base"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            document.querySelectorAll('.editBatchBtn').forEach(btn => {
+                btn.addEventListener('click', () => openEditBatchModal(btn.dataset.id));
+            });
+
+            document.querySelectorAll('.deleteBatchBtn').forEach(btn => {
+                btn.addEventListener('click', () => openDeleteBatchModal(btn.dataset.id, btn.dataset.number));
+            });
+        }
+
+        // Filter listener
+        if (batchItemFilter) {
+            batchItemFilter.addEventListener('change', fetchBatches);
+        }
+
+        // Modal Open/Close
+        const openAddBatchBtn = document.getElementById('openAddBatchBtn');
+        if (openAddBatchBtn) {
+            openAddBatchBtn.addEventListener('click', () => {
+                batchForm.reset();
+                batchFormId.value = '';
+                batchModalTitle.textContent = 'Add Batch';
+                batchModal.classList.remove('hidden');
+                batchNumberInput.focus();
+            });
+        }
+
+        async function openEditBatchModal(id) {
+            try {
+                const res = await fetch(`ajax/batches.php?action=get&id=${id}`);
+                const result = await res.json();
+                if (result.success) {
+                    const batch = result.data;
+                    batchFormId.value = batch.id;
+                    batchItemSelect.value = batch.item_id;
+                    batchNumberInput.value = batch.batch_number;
+                    batchQuantityInput.value = batch.quantity;
+                    batchExpiryInput.value = batch.expiry_date;
+
+                    batchModalTitle.textContent = 'Edit Batch';
+                    batchModal.classList.remove('hidden');
+                    batchNumberInput.focus();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (err) {
+                showToast('Failed to fetch batch details.', 'error');
+            }
+        }
+
+        function closeBatchModal() {
+            batchModal.classList.add('hidden');
+        }
+
+        document.querySelectorAll('.closeBatchModalBtn').forEach(btn => {
+            btn.addEventListener('click', closeBatchModal);
+        });
+
+        // Submit form
+        batchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = batchFormId.value;
+            const action = id ? 'update' : 'create';
+
+            const formData = new FormData(batchForm);
+            formData.append('action', action);
+            if (!formData.has('csrf_token')) {
+                formData.append('csrf_token', getCsrfToken());
+            }
+
+            try {
+                const res = await fetch('ajax/batches.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await res.json();
+
+                if (result.success) {
+                    showToast(result.message, 'success');
+                    closeBatchModal();
+                    fetchBatches();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (err) {
+                showToast('Failed to save batch. Network error.', 'error');
+            }
+        });
+
+        // Delete Batch
+        function openDeleteBatchModal(id, number) {
+            batchToDeleteId = id;
+            deleteBatchMsg.textContent = `Are you sure you want to delete batch "${number}"? This action cannot be undone.`;
+            deleteBatchModal.classList.remove('hidden');
+        }
+
+        function closeDeleteBatchModal() {
+            deleteBatchModal.classList.add('hidden');
+            batchToDeleteId = null;
+        }
+
+        document.querySelectorAll('.closeDeleteBatchModalBtn').forEach(btn => {
+            btn.addEventListener('click', closeDeleteBatchModal);
+        });
+
+        if (confirmDeleteBatchBtn) {
+            confirmDeleteBatchBtn.addEventListener('click', async () => {
+                if (!batchToDeleteId) return;
+
+                const formData = new FormData();
+                formData.append('action', 'delete');
+                formData.append('id', batchToDeleteId);
+                formData.append('csrf_token', getCsrfToken());
+
+                try {
+                    const res = await fetch('ajax/batches.php', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await res.json();
+
+                    if (result.success) {
+                        showToast(result.message, 'success');
+                        closeDeleteBatchModal();
+                        fetchBatches();
+                    } else {
+                        showToast(result.message, 'error');
+                        closeDeleteBatchModal();
+                    }
+                } catch (err) {
+                    showToast('Failed to delete batch.', 'error');
+                    closeDeleteBatchModal();
+                }
+            });
+        }
+
+        // Init
+        fetchBatchItemOptions();
+        fetchBatches();
+    }
+
+    // --------------------------------------------------------
+    // 6. Activity Log Module
+    // --------------------------------------------------------
+    const activityLogTableBody = document.getElementById('activityLogTableBody');
+    if (activityLogTableBody) {
+        let currentPage = 1;
+        let totalPages = 1;
+        const limit = 20;
+
+        const logUserFilter = document.getElementById('logUserFilter');
+        const logActionFilter = document.getElementById('logActionFilter');
+        const logDateFrom = document.getElementById('logDateFrom');
+        const logDateTo = document.getElementById('logDateTo');
+        const applyLogFilters = document.getElementById('applyLogFilters');
+        const resetLogFilters = document.getElementById('resetLogFilters');
+        const logPagination = document.getElementById('logPagination');
+        const logPaginationInfo = document.getElementById('logPaginationInfo');
+        const logPrevPage = document.getElementById('logPrevPage');
+        const logNextPage = document.getElementById('logNextPage');
+        const logPageNumbers = document.getElementById('logPageNumbers');
+
+        function getActionLogBadge(actionType) {
+            const badges = {
+                'create': 'bg-teal-100 text-teal-700',
+                'delete': 'bg-red-100 text-red-700',
+                'stock_in': 'bg-green-100 text-green-700',
+                'stock_out': 'bg-amber-100 text-amber-700',
+                'update': 'bg-blue-100 text-blue-700',
+            };
+            const classes = badges[actionType] || 'bg-slate-100 text-slate-700';
+            const label = actionType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${classes}">${escapeHtml(label)}</span>`;
+        }
+
+        function formatTimestamp(dateStr) {
+            if (!dateStr) return '--';
+            const d = new Date(dateStr.replace(' ', 'T'));
+            return d.toLocaleString('en-US', {
+                year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function renderPagination() {
+            logPaginationInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+
+            logPrevPage.disabled = currentPage <= 1;
+            logNextPage.disabled = currentPage >= totalPages;
+
+            // Render page number buttons
+            let pageHtml = '';
+            const maxVisible = 5;
+            let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+            let end = Math.min(totalPages, start + maxVisible - 1);
+            if (end - start + 1 < maxVisible) {
+                start = Math.max(1, end - maxVisible + 1);
+            }
+
+            for (let i = start; i <= end; i++) {
+                const active = i === currentPage
+                    ? 'bg-teal text-white border-teal'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                pageHtml += `<button type="button" class="logPageBtn px-3 py-1.5 text-sm font-medium border rounded-lg cursor-pointer ${active}" data-page="${i}">${i}</button>`;
+            }
+            logPageNumbers.innerHTML = pageHtml;
+
+            document.querySelectorAll('.logPageBtn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentPage = parseInt(btn.dataset.page);
+                    fetchActivityLogs();
+                });
+            });
+        }
+
+        // Fetch users for filter dropdown
+        async function fetchLogUsers() {
+            try {
+                const res = await fetch('ajax/users.php');
+                const result = await res.json();
+                if (result.success) {
+                    const users = result.data || [];
+                    logUserFilter.innerHTML = '<option value="">All Users</option>' +
+                        users.map(u => `<option value="${u.id}">${escapeHtml(u.full_name)}</option>`).join('');
+                }
+            } catch (err) {
+                console.error('Error fetching users:', err);
+            }
+        }
+
+        async function fetchActivityLogs() {
+            const params = new URLSearchParams({
+                action: 'list',
+                page: currentPage,
+                limit: limit,
+            });
+
+            const userId = logUserFilter ? logUserFilter.value : '';
+            const actionType = logActionFilter ? logActionFilter.value : '';
+            const dateFrom = logDateFrom ? logDateFrom.value : '';
+            const dateTo = logDateTo ? logDateTo.value : '';
+
+            if (userId) params.append('user_id', userId);
+            if (actionType) params.append('action_type', actionType);
+            if (dateFrom) params.append('date_from', dateFrom);
+            if (dateTo) params.append('date_to', dateTo);
+
+            try {
+                const res = await fetch(`ajax/activity_log.php?${params.toString()}`);
+                const result = await res.json();
+
+                if (result.success) {
+                    renderActivityLogTable(result.data || []);
+                    totalPages = result.pagination ? result.pagination.totalPages : 1;
+                    currentPage = result.pagination ? result.pagination.currentPage : 1;
+                    renderPagination();
+                    logPagination.classList.remove('hidden');
+                } else {
+                    activityLogTableBody.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">${escapeHtml(result.message)}</td></tr>`;
+                    logPagination.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error('Error fetching activity logs:', err);
+                activityLogTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">Failed to load activity logs. Please try again.</td></tr>';
+                logPagination.classList.add('hidden');
+            }
+        }
+
+        function renderActivityLogTable(logs) {
+            if (logs.length === 0) {
+                activityLogTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">No activity logs found matching your criteria.</td></tr>';
+                return;
+            }
+
+            activityLogTableBody.innerHTML = logs.map(log => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-4 py-3 font-mono text-xs text-slate-500">#${log.id}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-700 text-xs">${escapeHtml(log.user_name || 'System')}</td>
+                    <td class="px-4 py-3 text-slate-600">${escapeHtml(log.item_name || '--')}</td>
+                    <td class="px-4 py-3">${getActionLogBadge(log.action_type)}</td>
+                    <td class="px-4 py-3 text-slate-600">${log.old_quantity !== null ? Number(log.old_quantity).toLocaleString() : '--'}</td>
+                    <td class="px-4 py-3 text-slate-600">${log.new_quantity !== null ? Number(log.new_quantity).toLocaleString() : '--'}</td>
+                    <td class="px-4 py-3 text-slate-500 text-xs max-w-xs truncate" title="${escapeHtml(log.description || '')}">${escapeHtml(log.description || '--')}</td>
+                    <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">${formatTimestamp(log.created_at)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Filter events
+        if (applyLogFilters) {
+            applyLogFilters.addEventListener('click', () => {
+                currentPage = 1;
+                fetchActivityLogs();
+            });
+        }
+
+        if (resetLogFilters) {
+            resetLogFilters.addEventListener('click', () => {
+                if (logUserFilter) logUserFilter.value = '';
+                if (logActionFilter) logActionFilter.value = '';
+                if (logDateFrom) logDateFrom.value = '';
+                if (logDateTo) logDateTo.value = '';
+                currentPage = 1;
+                fetchActivityLogs();
+            });
+        }
+
+        if (logPrevPage) {
+            logPrevPage.addEventListener('click', () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    fetchActivityLogs();
+                }
+            });
+        }
+
+        if (logNextPage) {
+            logNextPage.addEventListener('click', () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    fetchActivityLogs();
+                }
+            });
+        }
+
+        // Init
+        fetchLogUsers();
+        fetchActivityLogs();
+    }
 });

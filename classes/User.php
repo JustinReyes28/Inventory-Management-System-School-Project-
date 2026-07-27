@@ -58,4 +58,16 @@ class User
         $stmt->execute(['id' => $id]);
         return $stmt->fetch();
     }
+
+    public function getAll(): array
+    {
+        $stmt = $this->pdo->prepare('
+            SELECT u.id, u.full_name, u.username, r.role_name AS role, u.created_at
+            FROM users u
+            JOIN roles r ON u.role_id = r.id
+            ORDER BY u.full_name ASC
+        ');
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
 }
