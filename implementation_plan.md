@@ -1,335 +1,179 @@
-# Dashboard UI — High-Fidelity Bootstrap Implementation Plan
+# Bootstrap → Tailwind CSS System-Wide Refactor
 
-## Background
-
-The project is a PHP/MySQL Inventory Management System running on XAMPP. The database schema is fully defined (`inventory_system.sql`) with tables: `users`, `roles`, `items`, `categories`, `batches`, and `activity_log`. All PHP files are currently **empty stubs** — the entire application needs to be built from scratch.
-
-This plan covers building the full **working UI** of the system: a real, fully-functional, high-fidelity AdminLTE-style Bootstrap 5 dashboard with backend PHP/MySQL integration, not just a static mockup.
+Migrate the InvControl Inventory Management System from Bootstrap 5 to Tailwind CSS v3 (CDN). The visual design, dark-mode toggle, sidebar collapse behavior, and all page layouts must be preserved 1-to-1 but expressed entirely in Tailwind utility classes. No Bootstrap CSS or JS will remain in the project after this refactor.
 
 ---
 
 ## User Review Required
 
 > [!IMPORTANT]
-> **Scope Decision**: The request asks for a "web application UI screenshot" — but since the project already has a PHP/MySQL backend schema and stub files, this plan builds a **fully functional live application** (not just a static HTML mockup). The dashboard will pull real data from MySQL and render it server-side via PHP. Please confirm if you want: **(A) Fully functional PHP/MySQL app** (recommended) or **(B) Static high-fidelity HTML mockup only**.
+> **Tailwind version**: This plan uses downloaded version of Tailwind
 
 > [!WARNING]
-> **Empty Stubs**: All PHP files (`index.php`, `views/`, `controllers/`, `classes/`, `ajax/`) are currently empty. This implementation will build them all from the ground up.
+> **Bootstrap Icons are kept**: Bootstrap 5's CSS framework is removed, but the **Bootstrap Icons** icon font (`bootstrap-icons`) will be retained via CDN because the entire icon system is already using it throughout all views. Swapping icons would be out of scope for this task.
 
-> [!IMPORTANT]
-> **Database**: The plan assumes XAMPP is running with the `inventory_system` database imported from `inventory_system.sql`. A `config/db.php` will be created. Please confirm your MySQL credentials (default: `root` / no password).
+> [!WARNING]
+> **Bootstrap JS is removed**: The Bootstrap bundle JS (used for dropdowns and alerts) will be removed. Any Bootstrap JS-dependent behavior (dropdown menus, `data-bs-*` attributes, dismissible alerts) will be re-implemented in `app.js` with vanilla JS equivalents.
 
 ---
 
 ## Open Questions
 
-1. **MySQL credentials**: Are the defaults (`root`, empty password, `127.0.0.1`, port `3306`) correct for your XAMPP setup?
-2. **Expiry Batches view**: Should this be a separate page (`/views/batches.php`) or a tab within the Dashboard?
-3. **Chart library**: Should stock/category charts use **Chart.js** (CDN) or **ApexCharts**? Chart.js is lighter and more common with Bootstrap.
-4. **Dark mode**: Should the dark/light theme toggle persist via `localStorage` or a PHP session?
+> [!IMPORTANT]
+> **Dark mode strategy**: The current system uses a CSS class `body.dark-mode` driven by `localStorage`. Tailwind's dark mode can work via `class` strategy (same pattern) — this will be used directly and is compatible with the existing `app.js` logic. The Tailwind config will include `darkMode: 'class'`.
 
 ---
 
 ## Proposed Changes
 
-### 1. Configuration Layer
+### 1. CDN / Asset Layer
 
-#### [NEW] [db.php](file:///c:/xampp/htdocs/1st_term_proj_js/config/db.php)
+#### [MODIFY] [header.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/header.php)
 
-- PDO connection singleton
-- Database credentials, error mode, charset
+- **Remove**: Bootstrap 5 CSS CDN link.
+- **Add**: Tailwind CSS v3 Play CDN `<script>` tag with inline config block (sets `darkMode: 'class'`, custom colors: `accent-teal`, custom font family).
+- **Keep**: Bootstrap Icons CDN, Google Fonts (Inter), and `public/css/style.css` link (repurposed for remaining custom CSS).
+- **Remove**: `public/css/bootstrap-overrides.css` link (file will be deleted).
 
----
+#### [MODIFY] [footer.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/footer.php)
 
-### 2. Model Classes (MVC Models)
-
-#### [MODIFY] [User.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/User.php)
-
-- `login($username, $password)` — verify bcrypt hash, return user array
-- `getAllUsers()`, `createUser()`, `updateUser()`, `deleteUser()`
-- `getUserById($id)`
-
-#### [MODIFY] [Item.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/Item.php)
-
-- `getAll()`, `getById()`, `create()`, `update()`, `softDelete()`
-- `getLowStockItems()` — items where `quantity <= low_stock_threshold`
-- `getTotalValue()` — `SUM(price * quantity)`
-- `getStockByCategory()` — GROUP BY category for chart data
-
-#### [MODIFY] [Category.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/Category.php)
-
-- `getAll()`, `create()`, `update()`, `delete()`
-
-#### [MODIFY] [ActivityLog.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/ActivityLog.php)
-
-- `log($user_id, $item_id, $action_type, $old_qty, $new_qty, $desc)`
-- `getRecent($limit = 10)` — JOIN with users & items for display
-- `getAll()` with pagination
-
-#### [NEW] [Batch.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/Batch.php)
-
-- `getNearExpiry($days = 30)` — batches expiring within N days
-- `getAll()`, `create()`, `update()`, `delete()`
-- `getLowStockBatches()` — batches with low remaining quantity
+- **Remove**: Bootstrap 5 Bundle JS CDN `<script>` tag.
+- **Keep**: `public/js/app.js` script tag.
 
 ---
 
-### 3. Session & Authentication Middleware
+### 2. CSS Layer
 
-#### [NEW] [config/session.php](file:///c:/xampp/htdocs/1st_term_proj_js/config/session.php)
+#### [MODIFY] [style.css](file:///c:/xampp/htdocs/1st_term_proj_js/public/css/style.css)
 
-- Start session securely
-- `requireLogin()` redirect guard
-- `requireAdmin()` role guard
-- CSRF token generation/validation helper
+This file becomes a lean custom stylesheet that only handles:
 
----
+- CSS custom properties (design tokens: `--sidebar-width`, gradients, etc.) used by custom component classes still needed.
+- Sidebar layout (fixed positioning, width transitions) which are too stateful for pure utilities.
+- NO DARKMODE
+- Metric card gradient backgrounds (Tailwind's `bg-gradient-to-*` can handle this but the custom named gradients are cleaner as CSS variables).
+- Sidebar collapse transition animations.
 
-### 4. Controllers (Request Handlers)
+Anything Bootstrap-specific (`.btn-*`, `.form-control`, `.alert`, `.badge`, `.dropdown-menu`, etc.) will be **removed** and replaced inline in the views with Tailwind utilities.
 
-#### [MODIFY] [ItemController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/ItemController.php)
+#### [DELETE] bootstrap-overrides.css
 
-- Routes GET/POST for items CRUD
-- Validates input, calls `Item` model, logs to `ActivityLog`
-
-#### [MODIFY] [CategoryController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/CategoryController.php)
-
-- Routes GET/POST for categories CRUD
-
-#### [MODIFY] [UserController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/UserController.php)
-
-- Handles user management (Admin only)
-- Login/logout flow
-
-#### [MODIFY] [ActivityLogController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/ActivityLogController.php)
-
-- Read-only log rendering with pagination
-
-#### [NEW] [controllers/BatchController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/BatchController.php)
-
-- CRUD for batch/expiry records
+`public/css/bootstrap-overrides.css` — this file is exclusively Bootstrap-targeted overrides and will be fully deleted.
 
 ---
 
-### 5. AJAX Endpoints
+### 3. JavaScript Layer
 
-#### [MODIFY] [ajax/auth.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/auth.php)
+#### [MODIFY] [app.js](file:///c:/xampp/htdocs/1st_term_proj_js/public/js/app.js)
 
-- `POST`: login/logout, returns JSON `{success, message, role}`
-
-#### [MODIFY] [ajax/items.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/items.php)
-
-- `GET`: list/search items with optional category filter
-- `POST`: create/update/delete item (CSRF verified)
-
-#### [MODIFY] [ajax/categories.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/categories.php)
-
-- CRUD categories, returns JSON
-
-#### [MODIFY] [ajax/users.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/users.php)
-
-- CRUD users (Admin only), returns JSON
-
-#### [MODIFY] [ajax/activity_log.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/activity_log.php)
-
-- `GET`: return recent logs as JSON for live-refresh widget
-
-#### [NEW] [ajax/batches.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/batches.php)
-
-- `GET`: batch list with expiry filter
-- `POST`: create/update/delete batch
-
-#### [NEW] [ajax/dashboard.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/dashboard.php)
-
-- `GET`: returns aggregated metrics JSON (total products, total value, low stock count, near-expiry count, category stock chart data)
+- **Sidebar toggle**: No change needed — already uses `body.classList.toggle('sidebar-collapsed')`.
+- **Dark mode toggle**: Change class toggled from `dark-mode` to `dark` (Tailwind's `darkMode: 'class'` convention uses `dark` on the `<html>` element). The `localStorage` key and logic remain identical.
+- **Dropdown menu**: Add a small vanilla JS handler to toggle a custom `hidden`/`block` class on the user dropdown, replacing Bootstrap's `data-bs-toggle="dropdown"`.
+- **Dismissible alert**: Add a click handler for the alert close button in `login.php`, replacing `data-bs-dismiss="alert"`.
 
 ---
 
-### 6. Views (PHP Templates)
+### 4. View Layer — All PHP Templates
 
-#### [MODIFY] [views/layout.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/layout.php)
+#### [MODIFY] [layout.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/layout.php)
 
-Master layout with:
+Replace all Bootstrap utility classes with Tailwind equivalents across the entire sidebar and top navbar. Key mappings:
 
-- `<head>`: Bootstrap 5 CDN, Bootstrap Icons CDN, Chart.js CDN, Google Font (Inter), custom CSS links
-- **Sidebar** (dark charcoal `#1e2330`):
-  - Logo + "InvControl System" title
-  - User avatar + name + role badge
-  - Nav links: Dashboard, Product Management, Categories, Activity Logs, Expiry & Batch Tracking, User Management, Reports
-  - Active state highlighting
-- **Top Navbar** (white, sticky):
-  - Hamburger sidebar toggle
-  - Quick search bar (SKU / Item Name)
-  - Notification bell with red badge (low stock + near-expiry count)
-  - Dark/Light theme toggle button
-  - User dropdown (profile, logout)
-- `<main>` content slot
-- Footer
-- `<script>` section: Bootstrap JS, Chart.js init, AJAX calls
+| Bootstrap                                            | Tailwind                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------ |
+| `d-flex align-items-center`                          | `flex items-center`                                          |
+| `gap-3`                                              | `gap-3`                                                      |
+| `d-none d-sm-block`                                  | `hidden sm:block`                                            |
+| `d-none d-md-block`                                  | `hidden md:block`                                            |
+| `position-relative`                                  | `relative`                                                   |
+| `position-absolute top-0 start-100 translate-middle` | `absolute top-0 left-full -translate-x-1/2 -translate-y-1/2` |
+| `btn btn-link text-body p-1`                         | `bg-transparent border-none text-current p-1 cursor-pointer` |
+| `fw-semibold`                                        | `font-semibold`                                              |
+| `mb-0`                                               | `mb-0`                                                       |
+| `dropdown-menu dropdown-menu-end shadow-sm`          | Custom Tailwind dropdown panel                               |
+| `dropdown-item text-danger`                          | Tailwind styled `<a>`                                        |
+| `visually-hidden`                                    | `sr-only`                                                    |
 
-#### [MODIFY] [views/header.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/header.php)
+The `data-bs-toggle="dropdown"` and `data-bs-dismiss` attributes will be removed; custom `id`-based JS will handle those interactions.
 
-- Standalone `<head>` partial (for the login page)
+#### [MODIFY] [login.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/login.php)
 
-#### [MODIFY] [views/footer.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/footer.php)
+Replace all Bootstrap utility classes and component classes with Tailwind:
 
-- Footer partial + closing scripts
+| Bootstrap Component                                           | Tailwind Equivalent                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `d-flex align-items-center justify-content-center min-vh-100` | `flex items-center justify-center min-h-screen`                      |
+| `card border-0 shadow-lg p-4 p-md-5`                          | `rounded-2xl shadow-2xl p-8 md:p-12`                                 |
+| `text-center mb-4`                                            | `text-center mb-6`                                                   |
+| `alert alert-danger alert-dismissible fade show`              | Custom Tailwind alert div                                            |
+| `btn-close`                                                   | Custom Tailwind `×` close button                                     |
+| `form-label fw-semibold`                                      | `block font-semibold mb-1`                                           |
+| `input-group` + `input-group-text`                            | `flex` wrapper with styled `<span>`                                  |
+| `form-control`                                                | Tailwind `input` styled with `border`, `rounded`, `focus:ring`, etc. |
+| `btn btn-teal w-100 py-2`                                     | Tailwind gradient button with `w-full py-2`                          |
 
-#### [MODIFY] [views/dashboard.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/dashboard.php)
+#### [MODIFY] [dashboard.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/dashboard.php)
 
-The main dashboard content:
+Replace Bootstrap grid and utility classes:
 
-- **Page Header**: "Dashboard & Inventory Overview" + breadcrumb "Home / Dashboard"
-- **4 Metric Cards** (top row):
-  - 🟦 Teal — Total Products (`COUNT(items)`)
-  - 🟩 Green — Total Inventory Value (`SUM(price*qty)`)
-  - 🟨 Amber — Low Stock Alert count
-  - 🟥 Red — Near Expiry Alert count (batches expiring ≤30 days)
-- **Two-column section**:
-  - Left: Bar chart — Stock Levels by Category (Chart.js, pulled via AJAX from `ajax/dashboard.php`)
-  - Right: Recent Inventory Activity Log table (Time, User, Action, Item, Qty Before→After, AJAX status badges, auto-refreshes every 30s)
-- **Bottom**: Batch & Expiry Watchlist DataTable (SKU, Item, Batch No., Expiry Date, Qty Remaining, Status Badge) with inline search + category filter
+| Bootstrap                                                | Tailwind                                                                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `row g-4 mb-4`                                           | `grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4`                                              |
+| `col-12 col-sm-6 col-xl-3`                               | _(handled by parent grid)_                                                                               |
+| `d-flex flex-column`                                     | `flex flex-col`                                                                                          |
+| `fs-7 text-white-50 text-uppercase fw-semibold mb-1`     | `text-xs text-white/50 uppercase font-semibold mb-1`                                                     |
+| `fw-bold mb-0`                                           | `font-bold mb-0`                                                                                         |
+| `col-12 col-lg-8` / `col-12 col-lg-4`                    | `lg:col-span-2` / `lg:col-span-1` in a `lg:grid-cols-3`                                                  |
+| `d-flex align-items-center justify-content-between mb-3` | `flex items-center justify-between mb-3`                                                                 |
+| `table table-hover align-middle mb-0`                    | Tailwind-styled `<table>`                                                                                |
+| `table-light` (`<thead>`)                                | `bg-gray-50 dark:bg-slate-700`                                                                           |
+| `badge bg-success` / `badge bg-danger`                   | Tailwind `span` with `bg-green-500`/`bg-red-500`, `text-white`, `rounded-full`, `px-2 py-0.5`, `text-xs` |
+| `d-grid gap-2`                                           | `flex flex-col gap-2`                                                                                    |
+| `btn btn-outline-secondary py-2`                         | Tailwind outlined button                                                                                 |
+| `text-teal`                                              | `text-teal-500`                                                                                          |
 
-#### [NEW] [views/login.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/login.php)
+#### [MODIFY] [items.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/items.php), [categories.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/categories.php), [batches.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/batches.php), [activity_log.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/activity_log.php), [users.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/users.php), [reports.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/reports.php)
 
-- Standalone centered login card (not using sidebar layout)
-- Username/password fields, CSRF token, submit button
-- Error flash messages
-
-#### [MODIFY] [views/items.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/items.php)
-
-- Product Management CRUD page
-- Bootstrap table with search/filter, Add/Edit/Delete modals (AJAX-powered)
-- Columns: SKU, Name, Category, Price, Qty, Low Stock Threshold, Actions
-
-#### [MODIFY] [views/categories.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/categories.php)
-
-- Category list with inline add/edit/delete
-
-#### [MODIFY] [views/activity_log.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/activity_log.php)
-
-- Full activity log table with pagination + filters (user, action type, date range)
-
-#### [NEW] [views/batches.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/batches.php)
-
-- Batch & Expiry full management page
-- Add batch modal (item, batch no., expiry date, qty)
-- Expiry status computed badges
-
-#### [MODIFY] [views/users.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/users.php)
-
-- User management (Admin only)
-- Table + modal for create/edit/delete with role selector
-
-#### [NEW] [views/reports.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/reports.php)
-
-- Summary reports: low stock report, expiry report, activity summary
+- Replace `card card-custom p-4` container with Tailwind equivalents.
+- Replace `d-flex`, `align-items-center`, `justify-content-between`, `fw-bold`, `text-muted`, `fs-7`, `mb-*`, `btn btn-teal`, `alert alert-info`, `me-*` with Tailwind equivalents.
+- `card-custom` custom class in CSS is replaced by a Tailwind-style card composition.
 
 ---
 
-### 7. Frontend Assets
+## Tailwind Custom Config (inline in `header.php`)
 
-#### [NEW] [public/css/style.css](file:///c:/xampp/htdocs/1st_term_proj_js/public/css/style.css)
-
-Core styles:
-
-- CSS custom properties: color palette (charcoal sidebar `#1e2330`, teal `#20c9a6`, accent blues)
-- Sidebar width, collapse animation
-- Metric card styles (gradient backgrounds, icon sizing)
-- Table styles (zebra, hover, badge variants)
-- Dark mode override class `.dark-mode`
-- Micro-animations: card hover lift, sidebar link hover
-
-#### [NEW] [public/css/bootstrap-overrides.css](file:///c:/xampp/htdocs/1st_term_proj_js/public/css/bootstrap-overrides.css)
-
-- Custom Bootstrap component overrides matching the design system
-
-#### [NEW] [public/js/app.js](file:///c:/xampp/htdocs/1st_term_proj_js/public/js/app.js)
-
-- Sidebar toggle (collapse/expand)
-- Dark/light theme toggle (localStorage persistence)
-- AJAX helper function (GET/POST with CSRF)
-- Notification badge fetch (polls `ajax/dashboard.php` every 60s)
-- Dashboard chart initialization (Chart.js bar chart)
-- Activity log auto-refresh (every 30s)
-- Batch watchlist search/filter
-
-#### [NEW] [public/js/main.js](file:///c:/xampp/htdocs/1st_term_proj_js/public/js/main.js)
-
-- CRUD modal handlers for Items, Categories, Users, Batches
-- Form validation
-- Toast notification system (Bootstrap toasts)
-- Confirmation dialogs (Bootstrap modals)
-
----
-
-### 8. Application Entry Point
-
-#### [MODIFY] [index.php](file:///c:/xampp/htdocs/1st_term_proj_js/index.php)
-
-- Front controller / router
-- Parses `?page=` query param to route to correct view
-- Requires `config/session.php`, guards with `requireLogin()`
-- Routes: `dashboard`, `items`, `categories`, `activity_log`, `batches`, `users`, `reports`
-- Default: redirect to `login` if not authenticated, `dashboard` if authenticated
-
----
-
-## Visual Design System
-
-| Element         | Value                                       |
-| --------------- | ------------------------------------------- |
-| Sidebar bg      | `#1e2330` (Dark Charcoal)                   |
-| Sidebar text    | `#a8b2d8`                                   |
-| Active nav link | `#ffffff` + left border `#20c9a6` (teal)    |
-| Top navbar      | `#ffffff` with shadow                       |
-| Page bg         | `#f0f2f5` (Light Gray)                      |
-| Card bg         | `#ffffff`                                   |
-| Teal card       | `linear-gradient(135deg, #1abc9c, #16a085)` |
-| Green card      | `linear-gradient(135deg, #2ecc71, #27ae60)` |
-| Amber card      | `linear-gradient(135deg, #f39c12, #e67e22)` |
-| Red card        | `linear-gradient(135deg, #e74c3c, #c0392b)` |
-| Font            | Inter (Google Fonts)                        |
-| Icons           | Bootstrap Icons 1.11                        |
-| Charts          | Chart.js 4.x                                |
-
----
-
-## Build Order (Execution Sequence)
-
-1. `config/db.php` — foundation dependency
-2. `config/session.php` — auth middleware
-3. `classes/` — all model classes
-4. `index.php` — front controller/router
-5. `views/login.php` — entry gate (login page)
-6. `views/layout.php` — master layout (sidebar + navbar)
-7. `public/css/style.css` + `bootstrap-overrides.css` — design system
-8. `views/dashboard.php` + `ajax/dashboard.php` — main dashboard
-9. `public/js/app.js` — sidebar toggle, charts, dark mode, AJAX refresh
-10. `views/items.php` + `ajax/items.php` + controllers — Product CRUD
-11. `views/categories.php` + `ajax/categories.php` — Category CRUD
-12. `views/activity_log.php` + `ajax/activity_log.php` — Logs
-13. `views/batches.php` + `ajax/batches.php` + `classes/Batch.php` — Batch/Expiry
-14. `views/users.php` + `ajax/users.php` — User Management
-15. `views/reports.php` — Reports page
-16. `public/js/main.js` — CRUD modals, toasts, validation
+```html
+<script>
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          teal: {
+            DEFAULT: "#20c9a6",
+            hover: "#17a98b",
+          },
+        },
+        fontFamily: {
+          sans: ["Inter", "ui-sans-serif", "system-ui"],
+        },
+      },
+    },
+  };
+</script>
+```
 
 ---
 
 ## Verification Plan
 
-### Manual Verification Steps
+### Manual Verification
 
-1. Visit `http://localhost/1st_term_proj_js/` — should redirect to login page
-2. Login with seeded admin credentials — should redirect to dashboard
-3. Verify all 4 metric cards display real data from MySQL
-4. Verify bar chart renders with category stock data
-5. Verify activity log table populates and auto-refreshes
-6. Verify Batch & Expiry Watchlist with correct status badges
-7. Test Add/Edit/Delete for Items, Categories, Users, Batches
-8. Test sidebar navigation to all pages
-9. Test dark/light mode toggle persistence
-10. Test low stock notification badge updates
-11. Test Employee role restrictions (cannot access User Management)
-12. Verify CSRF protection on all forms
-13. Test responsive layout at mobile breakpoints
+1. Confirm **login page** renders correctly (glassmorphic card, gradient button, icon inputs, dismissible error).
+2. Confirm **sidebar** shows correct active state, collapses on toggle button click, persists state after page reload.
+3. Confirm that there is no **dark mode**
+4. Confirm **dashboard** metric cards all show with correct gradient colors and hover lift.
+5. Confirm **user dropdown** in the top navbar opens/closes correctly without Bootstrap JS.
+6. Confirm all **placeholder views** (Items, Categories, Batches, etc.) render the card container and info alert correctly.
+7. Check **responsive behavior** on mobile (sidebar off-canvas, hidden elements).
+8. Open browser DevTools → check that **no Bootstrap CSS/JS** is loaded in the Network tab.

@@ -7,30 +7,34 @@ This document outlines the feature scope, technical requirements, and constraint
 ## Technology Stack
 
 ### Backend
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| PHP | 7.4+ | Server-side logic |
-| MySQL | 5.7+ | Database |
-| Apache | 2.4+ | Web server |
+
+| Technology | Version | Purpose           |
+| ---------- | ------- | ----------------- |
+| PHP        | 7.4+    | Server-side logic |
+| MySQL      | 5.7+    | Database          |
+| Apache     | 2.4+    | Web server        |
 
 ### Frontend
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| HTML5 | - | Structure |
-| CSS3 | - | Styling |
-| JavaScript | ES6+ | Interactivity |
-| Bootstrap | 5.x | UI framework |
+
+| Technology | Version | Purpose       |
+| ---------- | ------- | ------------- |
+| HTML5      | -       | Structure     |
+| CSS3       | -       | Styling       |
+| JavaScript | ES6+    | Interactivity |
+| Bootstrap  | 5.x     | UI framework  |
 
 ### Development Tools
-| Tool | Purpose |
-|------|---------|
-| XAMPP | Local development environment |
-| phpMyAdmin | Database management |
-| Git | Version control |
+
+| Tool       | Purpose                       |
+| ---------- | ----------------------------- |
+| XAMPP      | Local development environment |
+| phpMyAdmin | Database management           |
+| Git        | Version control               |
 
 ## Feature Requirements
 
 ### Core Features
+
 1. **User Management**
    - User registration
    - User login/logout
@@ -51,20 +55,23 @@ This document outlines the feature scope, technical requirements, and constraint
    - Success notifications
 
 ### Optional Features
+
 - [ ] Email notifications
 - [ ] File upload
 - [ ] Export to CSV/PDF
 - [ ] Multi-language support
-- [ ] Dark mode toggle
+- [ ] mode toggle
 
 ## Non-Functional Requirements
 
 ### Performance
+
 - Page load time < 3 seconds
 - Database queries < 500ms
 - Support 100+ concurrent users
 
 ### Security
+
 - HTTPS implementation
 - SQL injection prevention
 - XSS protection
@@ -73,6 +80,7 @@ This document outlines the feature scope, technical requirements, and constraint
 - Session management
 
 ### Compatibility
+
 - Modern browsers (Chrome, Firefox, Safari, Edge)
 - Mobile responsive (iOS, Android)
 - Screen reader accessibility (ARIA)
@@ -80,6 +88,7 @@ This document outlines the feature scope, technical requirements, and constraint
 ## Database Requirements
 
 ### Tables Structure
+
 ```sql
 -- Users table
 CREATE TABLE users (
@@ -94,6 +103,7 @@ CREATE TABLE users (
 ```
 
 ### Data Constraints
+
 - Foreign key relationships
 - NOT NULL constraints
 - UNIQUE constraints where applicable
@@ -102,6 +112,7 @@ CREATE TABLE users (
 ## API Requirements (if applicable)
 
 ### Endpoints
+
 ```
 GET    /api/resource      - List all
 GET    /api/resource/:id  - Get one
@@ -111,6 +122,7 @@ DELETE /api/resource/:id  - Delete
 ```
 
 ### Response Format
+
 ```json
 {
   "success": true,
@@ -122,18 +134,21 @@ DELETE /api/resource/:id  - Delete
 ## Code Requirements
 
 ### PHP Standards
+
 - PSR-12 coding style
 - Type hints where applicable
 - DocBlocks for functions
 - Prepared statements for queries
 
 ### JavaScript Standards
+
 - ES6+ syntax
 - No global variables
 - Error handling with try/catch
 - Async/await for promises
 
 ### CSS Standards
+
 - BEM naming convention
 - Mobile-first approach
 - CSS custom properties
@@ -142,12 +157,14 @@ DELETE /api/resource/:id  - Delete
 ## Testing Requirements
 
 ### Manual Testing
+
 - Form validation
 - User flows
 - Edge cases
 - Browser compatibility
 
 ### Code Quality
+
 - No PHP warnings/errors
 - No JavaScript console errors
 - Valid HTML
@@ -163,15 +180,18 @@ DELETE /api/resource/:id  - Delete
 ## Constraints
 
 ### Development Constraints
+
 - XAMPP environment only
 - No external paid services
 - Must work offline for core features
 
 ### Time Constraints
+
 - MVP delivery: [date]
 - Full feature delivery: [date]
 
 ### Resource Constraints
+
 - Single developer
 - Limited server resources
 

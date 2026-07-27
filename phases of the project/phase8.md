@@ -10,4 +10,4 @@ Dark Mode:
 NO DARK MODE
 Responsiveness: Ensure the sidebar turns into an offcanvas overlay on mobile screens (< 992px). Ensure DataTables scroll horizontally on small screens.
 Verification Milestone:
-Toggle dark mode, refresh the page (it should persist). Shrink the browser window to mobile size (verify sidebar behavior). Generate the reports and verify data accuracy.
+Shrink the browser window to mobile size (verify sidebar behavior). Generate the reports and verify data accuracy.

@@ -22,32 +22,32 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. Dark/Light Mode Theme Toggle Setup
-    const themeToggleBtn = document.getElementById('themeToggle');
-    const themeIcon = document.getElementById('themeToggleIcon');
+    // 2. User Dropdown Toggle (replaces Bootstrap data-bs-toggle="dropdown")
+    const userDropdownBtn = document.getElementById('userDropdownToggle');
+    const userDropdownMenu = document.getElementById('userDropdownMenu');
 
-    // Restore saved theme state
-    const savedTheme = localStorage.getItem('inv_theme');
-    if (savedTheme === 'dark') {
-        body.classList.add('dark-mode');
-        if (themeIcon) {
-            themeIcon.classList.replace('bi-moon-stars-fill', 'bi-sun-fill');
-        }
+    if (userDropdownBtn && userDropdownMenu) {
+        userDropdownBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            userDropdownMenu.classList.toggle('hidden');
+            userDropdownMenu.classList.toggle('block');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!userDropdownBtn.contains(e.target) && !userDropdownMenu.contains(e.target)) {
+                userDropdownMenu.classList.add('hidden');
+                userDropdownMenu.classList.remove('block');
+            }
+        });
     }
 
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            body.classList.toggle('dark-mode');
-            const isDark = body.classList.contains('dark-mode');
-            localStorage.setItem('inv_theme', isDark ? 'dark' : 'light');
-
-            if (themeIcon) {
-                if (isDark) {
-                    themeIcon.classList.replace('bi-moon-stars-fill', 'bi-sun-fill');
-                } else {
-                    themeIcon.classList.replace('bi-sun-fill', 'bi-moon-stars-fill');
-                }
+    // 3. Dismissible Alert (replaces data-bs-dismiss="alert")
+    const alertCloseBtn = document.getElementById('alertCloseBtn');
+    if (alertCloseBtn) {
+        alertCloseBtn.addEventListener('click', () => {
+            const alert = alertCloseBtn.closest('.alert-container');
+            if (alert) {
+                alert.remove();
             }
         });
     }
