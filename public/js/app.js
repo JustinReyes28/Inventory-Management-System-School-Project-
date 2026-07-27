@@ -3,26 +3,101 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Sidebar Toggle Setup
+    // ============================================================
+    // 1. Sidebar Toggle & Offcanvas (Mobile < 992px)
+    // ============================================================
     const sidebarToggleBtn = document.getElementById('sidebarToggle');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
     const body = document.body;
+    const MOBILE_BREAKPOINT = 992;
 
-    // Restore saved sidebar state
-    const savedSidebarState = localStorage.getItem('inv_sidebar_collapsed');
-    if (savedSidebarState === 'true') {
-        body.classList.add('sidebar-collapsed');
+    function isMobile() {
+        return window.innerWidth < MOBILE_BREAKPOINT;
+    }
+
+    function openSidebar() {
+        body.classList.add('sidebar-open');
+        if (sidebarBackdrop) {
+            sidebarBackdrop.classList.remove('hidden');
+        }
+    }
+
+    function closeSidebar() {
+        body.classList.remove('sidebar-open');
+        if (sidebarBackdrop) {
+            sidebarBackdrop.classList.add('hidden');
+        }
+    }
+
+    function toggleSidebar() {
+        if (isMobile()) {
+            if (body.classList.contains('sidebar-open')) {
+                closeSidebar();
+            } else {
+                openSidebar();
+            }
+        } else {
+            body.classList.toggle('sidebar-collapsed');
+            const isCollapsed = body.classList.contains('sidebar-collapsed');
+            localStorage.setItem('inv_sidebar_collapsed', isCollapsed);
+        }
+    }
+
+    // Ensure no stale sidebar state on mobile; restore on desktop
+    if (isMobile()) {
+        closeSidebar();
+    } else {
+        const savedSidebarState = localStorage.getItem('inv_sidebar_collapsed');
+        if (savedSidebarState === 'true') {
+            body.classList.add('sidebar-collapsed');
+        }
     }
 
     if (sidebarToggleBtn) {
         sidebarToggleBtn.addEventListener('click', (e) => {
             e.preventDefault();
-            body.classList.toggle('sidebar-collapsed');
-            const isCollapsed = body.classList.contains('sidebar-collapsed');
-            localStorage.setItem('inv_sidebar_collapsed', isCollapsed);
+            toggleSidebar();
         });
     }
 
-    // 2. User Dropdown Toggle (replaces tailwind data-bs-toggle="dropdown")
+    // Backdrop click to close offcanvas
+    if (sidebarBackdrop) {
+        sidebarBackdrop.addEventListener('click', () => {
+            closeSidebar();
+        });
+    }
+
+    // Close sidebar when a nav link is clicked on mobile
+    document.querySelectorAll('.nav-link-custom').forEach(link => {
+        link.addEventListener('click', () => {
+            if (isMobile()) {
+                closeSidebar();
+            }
+        });
+    });
+
+    // Handle window resize crossing the breakpoint
+    let wasMobile = isMobile();
+    window.addEventListener('resize', () => {
+        const nowMobile = isMobile();
+        if (wasMobile !== nowMobile) {
+            wasMobile = nowMobile;
+            if (!nowMobile) {
+                closeSidebar();
+                const saved = localStorage.getItem('inv_sidebar_collapsed');
+                if (saved === 'true') {
+                    body.classList.add('sidebar-collapsed');
+                }
+            } else {
+                closeSidebar();
+                body.classList.remove('sidebar-collapsed');
+            }
+        }
+    });
+
+    // ============================================================
+    // 2. User Dropdown Toggle
+    // ============================================================
     const userDropdownBtn = document.getElementById('userDropdownToggle');
     const userDropdownMenu = document.getElementById('userDropdownMenu');
 
@@ -41,7 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 3. Dismissible Alert (replaces data-bs-dismiss="alert")
+    // ============================================================
+    // 3. Dismissible Alert
+    // ============================================================
     const alertCloseBtn = document.getElementById('alertCloseBtn');
     if (alertCloseBtn) {
         alertCloseBtn.addEventListener('click', () => {
@@ -52,7 +129,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ============================================================
     // 4. Dashboard Initialization
+    // ============================================================
     const chartCanvas = document.getElementById('categoryStockChart');
     if (chartCanvas) {
         let categoryChart = null;
@@ -213,5 +292,388 @@ document.addEventListener('DOMContentLoaded', () => {
 
         fetchDashboardData();
         dashboardInterval = setInterval(fetchDashboardData, 30000);
+    }
+
+    // ============================================================
+    // 5. Reports Module
+    // ============================================================
+    const reportTabBtns = document.querySelectorAll('.report-tab-btn');
+    if (reportTabBtns.length > 0) {
+        let currentDays = 30;
+        let lowStockData = [];
+        let expiryData = [];
+        let activityData = [];
+
+        // --- Tab Switching ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.report-tab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById('tab' + tabId.charAt(0).toUpperCase() + tabId.slice(1));
+            if (target) target.classList.remove('hidden');
+
+            reportTabBtns.forEach(btn => {
+                const isActive = btn.dataset.tab === tabId;
+                btn.classList.toggle('text-teal', isActive);
+                btn.classList.toggle('border-teal', isActive);
+                btn.classList.toggle('text-slate-500', !isActive);
+                btn.classList.toggle('border-transparent', !isActive);
+            });
+
+            if (tabId === 'low_stock' && lowStockData.length === 0) {
+                fetchLowStockReport();
+            } else if (tabId === 'low_stock' && lowStockData.length > 0) {
+                renderLowStockTable(lowStockData);
+            }
+            if (tabId === 'expiry' && expiryData.length === 0) {
+                fetchExpiryReport(currentDays);
+            } else if (tabId === 'expiry' && expiryData.length > 0) {
+                renderExpiryTable(expiryData);
+            }
+            if (tabId === 'activity_summary' && activityData.length === 0) {
+                fetchActivitySummary();
+            } else if (tabId === 'activity_summary' && activityData.length > 0) {
+                renderActivitySummaryTable(activityData);
+            }
+        }
+
+        reportTabBtns.forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // --- Fetch Overview Metrics ---
+        async function fetchOverview() {
+            try {
+                const res = await fetch('ajax/reports.php?action=overview');
+                const result = await res.json();
+                if (result.success && result.data) {
+                    const m = result.data;
+                    document.getElementById('metricLowStockCount').textContent = Number(m.low_stock_count).toLocaleString();
+                    document.getElementById('metricExpiringCount').textContent = Number(m.expiring_30).toLocaleString();
+                    document.getElementById('metricTotalActions').textContent = Number(m.total_actions).toLocaleString();
+                }
+            } catch (err) {
+                console.error('Failed to fetch report overview:', err);
+            }
+        }
+
+        // --- Low Stock Report ---
+        async function fetchLowStockReport() {
+            const categoryId = document.getElementById('lowStockCategoryFilter')?.value || '';
+            const params = new URLSearchParams({ action: 'low_stock' });
+            if (categoryId) params.append('category_id', categoryId);
+
+            const tbody = document.getElementById('lowStockTableBody');
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400 text-sm">Loading...</td></tr>';
+
+            try {
+                const res = await fetch('ajax/reports.php?' + params.toString());
+                const result = await res.json();
+                if (result.success) {
+                    lowStockData = result.data || [];
+                    renderLowStockTable(lowStockData);
+                    const totalVal = result.meta?.total_value || 0;
+                    document.getElementById('lowStockTotalValue').textContent = formatCurrency(totalVal);
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">${escapeHtml(result.message)}</td></tr>`;
+                }
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">Failed to load data.</td></tr>';
+            }
+        }
+
+        function getLowStockBadge(quantity) {
+            if (quantity === 0) {
+                return '<span class="badge-action-count badge-out-of-stock">Out of Stock</span>';
+            }
+            return '<span class="badge-action-count badge-low-stock">Low Stock</span>';
+        }
+
+        function renderLowStockTable(items) {
+            const tbody = document.getElementById('lowStockTableBody');
+            if (items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">No low stock items found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = items.map(item => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-600">${escapeHtml(item.sku)}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(item.name)}</td>
+                    <td class="px-4 py-3 text-slate-600">${escapeHtml(item.category_name)}</td>
+                    <td class="px-4 py-3 text-right font-medium text-slate-700">${formatCurrency(item.price)}</td>
+                    <td class="px-4 py-3 text-right font-bold text-slate-800">${Number(item.quantity).toLocaleString()}</td>
+                    <td class="px-4 py-3 text-right text-slate-500">${item.low_stock_threshold}</td>
+                    <td class="px-4 py-3 text-right font-medium text-slate-700">${formatCurrency(item.stock_value)}</td>
+                    <td class="px-4 py-3 text-center">${getLowStockBadge(Number(item.quantity))}</td>
+                </tr>
+            `).join('');
+        }
+
+        // --- Low Stock Category Filter ---
+        const lowStockCategoryFilter = document.getElementById('lowStockCategoryFilter');
+        if (lowStockCategoryFilter) {
+            // Populate categories
+            fetch('ajax/categories.php?action=list')
+                .then(r => r.json())
+                .then(result => {
+                    if (result.success) {
+                        const cats = result.data || [];
+                        lowStockCategoryFilter.innerHTML = '<option value="">All Categories</option>' +
+                            cats.map(c => `<option value="${c.id}">${escapeHtml(c.category_name)}</option>`).join('');
+                    }
+                })
+                .catch(() => {});
+
+            lowStockCategoryFilter.addEventListener('change', () => {
+                lowStockData = [];
+                fetchLowStockReport();
+            });
+        }
+
+        // --- Expiry Report ---
+        async function fetchExpiryReport(days) {
+            currentDays = days;
+            const params = new URLSearchParams({ action: 'expiry', days: days });
+
+            const tbody = document.getElementById('expiryTableBody');
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400 text-sm">Loading...</td></tr>';
+
+            try {
+                const res = await fetch('ajax/reports.php?' + params.toString());
+                const result = await res.json();
+                if (result.success) {
+                    expiryData = result.data || [];
+                    renderExpiryTable(expiryData);
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">${escapeHtml(result.message)}</td></tr>`;
+                }
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">Failed to load data.</td></tr>';
+            }
+        }
+
+        function getUrgencyBadge(status) {
+            const badges = {
+                'Expired': 'badge-expired',
+                'Critical': 'badge-critical',
+                'Warning': 'badge-warning',
+                'Notice': 'badge-notice',
+            };
+            const cls = badges[status] || 'bg-slate-100 text-slate-700';
+            return `<span class="badge-action-count ${cls}">${escapeHtml(status)}</span>`;
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '--';
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function renderExpiryTable(batches) {
+            const tbody = document.getElementById('expiryTableBody');
+            if (batches.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">No expiring batches found for the selected period.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = batches.map(b => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-600">${escapeHtml(b.sku)}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(b.item_name)}</td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(b.batch_number)}</td>
+                    <td class="px-4 py-3 text-slate-600">${escapeHtml(b.category_name)}</td>
+                    <td class="px-4 py-3 text-right font-bold">${Number(b.quantity).toLocaleString()}</td>
+                    <td class="px-4 py-3 text-slate-600">${formatDate(b.expiry_date)}</td>
+                    <td class="px-4 py-3 text-right font-mono text-sm ${b.days_until_expiry < 0 ? 'text-red-600' : 'text-slate-700'}">${b.days_until_expiry < 0 ? 'Expired' : b.days_until_expiry}</td>
+                    <td class="px-4 py-3 text-center">${getUrgencyBadge(b.urgency_status)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // --- Expiry Day Pills ---
+        document.querySelectorAll('.expiry-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                document.querySelectorAll('.expiry-pill').forEach(p => {
+                    p.classList.remove('bg-teal', 'text-white', 'border-teal');
+                    p.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                });
+                pill.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+                pill.classList.add('bg-teal', 'text-white', 'border-teal');
+                fetchExpiryReport(parseInt(pill.dataset.days));
+            });
+        });
+
+        // --- Activity Summary ---
+        async function fetchActivitySummary() {
+            const tbody = document.getElementById('activitySummaryTableBody');
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400 text-sm">Loading...</td></tr>';
+
+            try {
+                const res = await fetch('ajax/reports.php?action=activity_summary');
+                const result = await res.json();
+                if (result.success) {
+                    activityData = result.data || [];
+                    renderActivitySummaryTable(activityData);
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">${escapeHtml(result.message)}</td></tr>`;
+                }
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-red-500 text-sm">Failed to load data.</td></tr>';
+            }
+        }
+
+        function renderActivitySummaryTable(users) {
+            const tbody = document.getElementById('activitySummaryTableBody');
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">No activity data found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = users.map(u => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(u.full_name)}</td>
+                    <td class="px-4 py-3 text-slate-600 text-xs">${escapeHtml(u.role_name)}</td>
+                    <td class="px-4 py-3 text-center"><span class="badge-action-count badge-action-create">${u.create}</span></td>
+                    <td class="px-4 py-3 text-center"><span class="badge-action-count badge-action-update">${u.update}</span></td>
+                    <td class="px-4 py-3 text-center"><span class="badge-action-count badge-action-delete">${u.delete}</span></td>
+                    <td class="px-4 py-3 text-center"><span class="badge-action-count badge-action-stock_in">${u.stock_in}</span></td>
+                    <td class="px-4 py-3 text-center"><span class="badge-action-count badge-action-stock_out">${u.stock_out}</span></td>
+                    <td class="px-4 py-3 text-center"><span class="badge-action-count badge-action-total">${u.total}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // --- CSV Export ---
+        function exportCSV(tableId, filename, headerMap) {
+            const tbody = document.getElementById(tableId);
+            if (!tbody) return;
+            const rows = tbody.querySelectorAll('tr');
+            if (rows.length === 0) return;
+
+            // Determine if first row is "no data" message
+            const firstRow = rows[0];
+            const cols = firstRow.querySelectorAll('td');
+            const colspan = firstRow.getAttribute('colspan');
+            if (colspan && parseInt(colspan) > 1) {
+                // No data to export
+                if (typeof window.showToast === 'function') {
+                    window.showToast('No data available to export.', 'error');
+                }
+                return;
+            }
+
+            let csv = '';
+
+            // Headers
+            const tableHeaders = document.querySelectorAll('#' + tableId.replace('Body', '') + ' thead th, ' +
+                '#' + tableId.replace('TableBody', '') + ' thead th');
+            if (tableHeaders.length > 0 && headerMap) {
+                csv = headerMap.join(',') + '\n';
+            }
+
+            // Data rows
+            rows.forEach(row => {
+                if (row.classList.contains('hover')) return;
+                const cells = row.querySelectorAll('td');
+                const rowData = [];
+                cells.forEach(cell => {
+                    let text = cell.textContent.trim().replace(/\s+/g, ' ').replace(/"/g, '""');
+                    // Remove currency symbols for cleaner CSV
+                    text = text.replace(/^["']?[$]/, '');
+                    rowData.push(`"${text}"`);
+                });
+                csv += rowData.join(',') + '\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // --- CSV Export Buttons ---
+        document.getElementById('exportLowStockCsv')?.addEventListener('click', () => {
+            exportCSV('lowStockTableBody', 'low_stock_report', ['SKU', 'Item Name', 'Category', 'Price', 'Quantity', 'Threshold', 'Stock Value', 'Status']);
+        });
+
+        document.getElementById('exportExpiryCsv')?.addEventListener('click', () => {
+            exportCSV('expiryTableBody', 'expiry_report', ['SKU', 'Item Name', 'Batch No.', 'Category', 'Quantity', 'Expiry Date', 'Days Left', 'Urgency']);
+        });
+
+        document.getElementById('exportActivityCsv')?.addEventListener('click', () => {
+            exportCSV('activitySummaryTableBody', 'activity_summary', ['User', 'Role', 'Create', 'Update', 'Delete', 'Stock In', 'Stock Out', 'Total']);
+        });
+
+        // --- Quick Print ---
+        function quickPrint(tableId, title) {
+            const tbody = document.getElementById(tableId);
+            if (!tbody) return;
+            const rows = tbody.querySelectorAll('tr');
+            if (rows.length === 0) return;
+
+            const firstRow = rows[0];
+            const colspan = firstRow.getAttribute('colspan');
+            if (colspan && parseInt(colspan) > 1) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('No data available to print.', 'error');
+                }
+                return;
+            }
+
+            const table = tbody.closest('table') || tbody.parentElement.querySelector('table');
+            if (!table) return;
+
+            const printWindow = window.open('', '_blank');
+            const styles = document.querySelectorAll('style, link[rel="stylesheet"]');
+            let styleHtml = '';
+            styles.forEach(s => styleHtml += s.outerHTML + '\n');
+
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head><title>${escapeHtml(title)} - InvControl</title>
+                ${styleHtml}
+                <style>
+                    body { padding: 20px; font-family: 'Inter', sans-serif; }
+                    h2 { margin-bottom: 5px; }
+                    .no-print { display: none !important; }
+                    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+                    th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+                    th { background: #f8fafc; font-weight: 600; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+                    .text-right { text-align: right; }
+                    .text-center { text-align: center; }
+                    .text-slate-400 { color: #94a3b8; }
+                </style>
+                </head>
+                <body>
+                <h2>${escapeHtml(title)}</h2>
+                <p style="color: #64748b; font-size: 13px;">Generated: ${new Date().toLocaleString()}</p>
+                <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 15px 0;">
+                ${table.outerHTML}
+                <p style="color: #94a3b8; font-size: 11px; margin-top: 20px; text-align: center;">InvControl Inventory System</p>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => printWindow.print(), 500);
+        }
+
+        document.getElementById('printLowStock')?.addEventListener('click', () => {
+            quickPrint('lowStockTableBody', 'Low Stock Report');
+        });
+
+        document.getElementById('printExpiry')?.addEventListener('click', () => {
+            quickPrint('expiryTableBody', 'Expiry Report - ' + currentDays + ' Days');
+        });
+
+        document.getElementById('printActivity')?.addEventListener('click', () => {
+            quickPrint('activitySummaryTableBody', 'User Activity Summary');
+        });
+
+        // --- Init Reports ---
+        fetchOverview();
+        fetchLowStockReport();
     }
 });

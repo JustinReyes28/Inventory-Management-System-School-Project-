@@ -99,6 +99,9 @@ include __DIR__ . '/header.php';
         </ul>
     </nav>
 
+    <!-- Sidebar Backdrop for Offcanvas (Mobile) -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
     <!-- Main Content Wrapper -->
     <div id="content-wrapper">
         <!-- Top Navbar -->
