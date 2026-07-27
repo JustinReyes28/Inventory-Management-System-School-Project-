@@ -80,7 +80,7 @@ include __DIR__ . '/header.php';
                     <span class="nav-text">Activity Log</span>
                 </a>
             </li>
-            
+
             <?php if ($isAdmin): ?>
                 <li class="nav-item">
                     <a href="index.php?page=users" class="nav-link-custom <?= $page === 'users' ? 'active' : '' ?>">
@@ -103,53 +103,44 @@ include __DIR__ . '/header.php';
     <div id="content-wrapper">
         <!-- Top Navbar -->
         <header class="top-navbar">
-            <div class="d-flex align-items-center gap-3">
+            <div class="flex items-center gap-3">
                 <button type="button" id="sidebarToggle" class="toggle-sidebar-btn" title="Toggle Sidebar">
                     <i class="bi bi-list"></i>
                 </button>
-                <h5 class="mb-0 fw-semibold d-none d-sm-block"><?= htmlspecialchars($currentTitle) ?></h5>
+                <h5 class="mb-0 font-semibold hidden sm:block text-base"><?= htmlspecialchars($currentTitle) ?></h5>
             </div>
 
-            <div class="d-flex align-items-center gap-3">
+            <div class="flex items-center gap-3">
                 <!-- Search input (Static UI) -->
-                <div class="search-input-group d-none d-md-block" style="width: 220px;">
-                    <input type="text" class="form-control form-control-sm" placeholder="Search inventory...">
+                <div class="hidden md:block" style="width: 220px;">
+                    <input type="text" class="w-full px-3 py-1.5 text-sm border rounded-full bg-gray-50 border-gray-200 text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30" placeholder="Search inventory...">
                 </div>
 
                 <!-- Notifications Badge (Static) -->
-                <div class="position-relative">
-                    <button class="btn btn-link text-body p-1" type="button" title="Notifications">
-                        <i class="bi bi-bell fs-5"></i>
-                        <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle">
-                            <span class="visually-hidden">New alerts</span>
-                        </span>
+                <div class="relative">
+                    <button class="bg-transparent border-none text-current p-1 cursor-pointer" type="button" title="Notifications">
+                        <i class="bi bi-bell text-lg"></i>
+                        <span class="absolute top-0 left-full -translate-x-1/2 -translate-y-1/2 p-1 bg-red-500 border-2 border-white rounded-full"></span>
                     </button>
                 </div>
 
-                <!-- Theme Toggle Button -->
-                <button type="button" id="themeToggle" class="btn btn-link text-body p-1" title="Toggle Dark/Light Mode">
-                    <i id="themeToggleIcon" class="bi bi-moon-stars-fill fs-5"></i>
-                </button>
-
                 <!-- User Dropdown Menu -->
-                <div class="dropdown">
-                    <button class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <div class="relative">
+                    <button id="userDropdownToggle" class="bg-transparent border-none p-0 flex items-center gap-2 cursor-pointer" type="button">
                         <div class="avatar-circle" style="width: 34px; height: 34px; font-size: 0.85rem;">
                             <?= htmlspecialchars($initials) ?>
                         </div>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                        <li class="dropdown-header">
-                            <strong><?= htmlspecialchars($userName) ?></strong><br>
-                            <small class="text-muted"><?= htmlspecialchars($userRole) ?></small>
-                        </li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <a class="dropdown-item text-danger d-flex align-items-center gap-2" href="index.php?action=logout">
-                                <i class="bi bi-box-arrow-right"></i> Sign Out
-                            </a>
-                        </li>
-                    </ul>
+                    <div id="userDropdownMenu" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
+                        <div class="px-4 py-2">
+                            <strong class="text-sm text-slate-800"><?= htmlspecialchars($userName) ?></strong><br>
+                            <small class="text-xs text-slate-500"><?= htmlspecialchars($userRole) ?></small>
+                        </div>
+                        <hr class="my-1 border-gray-100">
+                        <a href="index.php?action=logout" class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 no-underline">
+                            <i class="bi bi-box-arrow-right"></i> Sign Out
+                        </a>
+                    </div>
                 </div>
             </div>
         </header>
@@ -161,7 +152,7 @@ include __DIR__ . '/header.php';
             if (file_exists($viewPath)) {
                 include $viewPath;
             } else {
-                echo '<div class="alert alert-warning">View file not found.</div>';
+                echo '<div class="bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg p-4 text-sm">View file not found.</div>';
             }
             ?>
         </main>
