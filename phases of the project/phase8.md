@@ -1,9 +1,8 @@
-Phase 8: Reports, Polish, Dark Mode & Final Verification
+Phase 8: Reports, Polish & Final Verification
 Objective: Build the reports page, finalize the dark/light theme toggle, ensure mobile responsiveness, and do a final code review.
 Files to Create/Modify:
 [NEW] views/reports.php
-[MODIFY] public/css/style.css (Dark mode overrides)
-[MODIFY] public/js/app.js (Dark mode persistence)
+
 Detailed Instructions for AI:
 Reports Page: Create views/reports.php. Build summary cards/tables for: "Low Stock Report" (items below threshold), "Expiry Report" (batches expiring in 30/60/90 days), and "Activity Summary" (count of actions per user).
 Dark Mode:

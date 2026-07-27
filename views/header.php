@@ -29,6 +29,8 @@
         },
       };
     </script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Custom Styles -->
     <link rel="stylesheet" href="public/css/style.css">
 </head>
