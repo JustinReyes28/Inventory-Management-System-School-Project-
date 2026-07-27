@@ -12,13 +12,6 @@ class User
         $this->pdo = getDBConnection();
     }
 
-    /**
-     * Authenticates user with username and password.
-     *
-     * @param string $username
-     * @param string $password
-     * @return array|false User details array without password_hash, or false if auth fails.
-     */
     public function login(string $username, string $password)
     {
         $stmt = $this->pdo->prepare('
@@ -40,12 +33,6 @@ class User
         return false;
     }
 
-    /**
-     * Retrieves user profile details by ID.
-     *
-     * @param int $id
-     * @return array|false
-     */
     public function getUserById(int $id)
     {
         $stmt = $this->pdo->prepare('
@@ -67,6 +54,85 @@ class User
             JOIN roles r ON u.role_id = r.id
             ORDER BY u.full_name ASC
         ');
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function createUser(string $fullName, string $username, string $password, int $roleId): int|false
+    {
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $stmt = $this->pdo->prepare('
+            INSERT INTO users (full_name, username, password_hash, role_id)
+            VALUES (:full_name, :username, :password_hash, :role_id)
+        ');
+        $success = $stmt->execute([
+            'full_name'     => $fullName,
+            'username'      => $username,
+            'password_hash' => $hash,
+            'role_id'       => $roleId,
+        ]);
+        return $success ? (int) $this->pdo->lastInsertId() : false;
+    }
+
+    public function updateUser(int $id, string $fullName, string $username, int $roleId, ?string $password = null): bool
+    {
+        if (!empty($password)) {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $this->pdo->prepare('
+                UPDATE users SET full_name = :full_name, username = :username, password_hash = :password_hash, role_id = :role_id
+                WHERE id = :id
+            ');
+            return $stmt->execute([
+                'full_name'     => $fullName,
+                'username'      => $username,
+                'password_hash' => $hash,
+                'role_id'       => $roleId,
+                'id'            => $id,
+            ]);
+        }
+
+        $stmt = $this->pdo->prepare('
+            UPDATE users SET full_name = :full_name, username = :username, role_id = :role_id
+            WHERE id = :id
+        ');
+        return $stmt->execute([
+            'full_name' => $fullName,
+            'username'  => $username,
+            'role_id'   => $roleId,
+            'id'        => $id,
+        ]);
+    }
+
+    public function deleteUser(int $id): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM users WHERE id = :id');
+        return $stmt->execute(['id' => $id]);
+    }
+
+    public function countAdmins(): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM users WHERE role_id = 1');
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function existsUsername(string $username, ?int $excludeId = null): bool
+    {
+        if ($excludeId !== null) {
+            $stmt = $this->pdo->prepare('
+                SELECT COUNT(*) FROM users WHERE username = :username AND id != :exclude_id
+            ');
+            $stmt->execute(['username' => $username, 'exclude_id' => $excludeId]);
+        } else {
+            $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM users WHERE username = :username');
+            $stmt->execute(['username' => $username]);
+        }
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    public function getRoles(): array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, role_name FROM roles ORDER BY id ASC');
         $stmt->execute();
         return $stmt->fetchAll();
     }

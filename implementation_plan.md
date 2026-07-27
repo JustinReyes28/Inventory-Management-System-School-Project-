@@ -1,180 +1,164 @@
-# Phase 6: Batch, Expiry Tracking & Activity Logs
+# Phase 7: User Management & Role-Based Access Control
 
 ## Overview
 
-Phase 6 brings two fully functional modules to the inventory system:
-
-1. **Batch Management** — Full CRUD for product batches with expiry-date tracking. Each batch row displays a dynamic color-coded status badge (Expired / Near Expiry / Safe) computed from `DATEDIFF` against today's date. A modal form allows creating and editing batches.
-2. **Activity Log Viewer** — The existing `ActivityLog` class is extended to support server-side pagination and multi-field filtering (user, action type, date range). The view renders a full paginated table with dropdown filters at the top and page navigation at the bottom.
-
-Both modules follow the same **Controller → AJAX endpoint → View** pattern already established by Items and Categories.
+This phase completes the **User Management** module by wiring up full CRUD operations (Create, Read, Update, Delete) for system users. It also enforces strict **Role-Based Access Control (RBAC)** — restricting the "Users" page and its sidebar link exclusively to Admin users. All scaffolding from earlier phases (stub files, RBAC guards in `index.php` and `layout.php`) is already in place; this phase fills in the business logic and builds the full UI.
 
 ---
 
-## Current State
+## Current State Assessment
 
 | File | Status | Notes |
 |---|---|---|
-| `classes/Batch.php` | ❌ Missing | Must be created from scratch |
-| `classes/ActivityLog.php` | ✅ Exists | Has `log()` and `getRecentLogs()` only — needs `getAll()` with pagination/filtering |
-| `controllers/BatchController.php` | ❌ Missing | Must be created |
-| `controllers/ActivityLogController.php` | ⚠️ Stub | File exists but is empty (2-line comment only) |
-| `ajax/batches.php` | ❌ Missing | Must be created |
-| `ajax/activity_log.php` | ⚠️ Stub | File exists but is empty — must be fully implemented |
-| `views/batches.php` | ⚠️ Placeholder | Shows a static info banner only |
-| `views/activity_log.php` | ⚠️ Placeholder | Shows a static info banner only |
-
-The database schema is already complete — the `batches` and `activity_log` tables exist with the correct columns and foreign keys.
+| `classes/User.php` | ⚠️ Partial | Has `login()`, `getUserById()`, `getAll()` — missing `createUser`, `updateUser`, `deleteUser` |
+| `controllers/UserController.php` | ❌ Empty | Only a comment stub |
+| `ajax/users.php` | ⚠️ Partial | Only handles `GET /list` — no POST create/update/delete |
+| `views/users.php` | ❌ Placeholder | Shows info banner only, no table, no modals |
+| `index.php` | ✅ Done | `requireAdmin()` already called for `?page=users` |
+| `views/layout.php` | ✅ Done | Sidebar link already wrapped in `if ($isAdmin)` |
 
 ---
 
 ## Proposed Changes
 
-### 1. Model Layer — `classes/`
+### 1. Model Layer
 
-#### [NEW] [Batch.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/Batch.php)
+#### [MODIFY] [User.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/User.php)
 
-Full CRUD model backed by the existing `batches` table (`id`, `item_id`, `batch_number`, `quantity`, `expiry_date`, `created_at`).
+Add three new methods to the existing `User` class:
 
-Methods to implement:
+- **`createUser(string $fullName, string $username, string $password, int $roleId): int|false`**
+  - Hash password using `password_hash($password, PASSWORD_DEFAULT)`
+  - Insert into `users` table with `full_name`, `username`, `password_hash`, `role_id`
+  - Return the new user's `lastInsertId()` or `false` on failure
 
-| Method | Signature | Description |
-|---|---|---|
-| `getAll` | `(?int $itemId): array` | Fetch all batches, optionally filtered by item. JOINs `items.name`. Computes `status` via `DATEDIFF(expiry_date, CURDATE())`. |
-| `getNearExpiry` | `(int $days = 30): array` | Returns batches expiring within N days (not already expired). Used for dashboard alerts. |
-| `getById` | `(int $id): ?array` | Fetch single batch. |
-| `create` | `(array $data): int\|false` | Insert new batch, return new ID. |
-| `update` | `(int $id, array $data): bool` | Update batch fields. |
-| `delete` | `(int $id): bool` | Hard delete a batch row. |
+- **`updateUser(int $id, string $fullName, string $username, int $roleId, ?string $password): bool`**
+  - Update `full_name`, `username`, `role_id`
+  - If `$password` is non-empty, also update `password_hash`
+  - Return `true` on success
 
-**Status logic (computed in SQL):**
-```sql
-CASE
-  WHEN DATEDIFF(expiry_date, CURDATE()) < 0  THEN 'Expired'
-  WHEN DATEDIFF(expiry_date, CURDATE()) <= 30 THEN 'Near Expiry'
-  ELSE 'Safe'
-END AS status
-```
+- **`deleteUser(int $id): bool`**
+  - Delete the user by ID
+  - Return `true` on success
 
-#### [MODIFY] [ActivityLog.php](file:///c:/xampp/htdocs/1st_term_proj_js/classes/ActivityLog.php)
+- **`countAdmins(): int`**
+  - Returns the count of users with `role_id = 1` (Admin role)
+  - Used to prevent deleting the last admin
 
-Add two new methods alongside the existing `log()` and `getRecentLogs()`:
+- **`existsUsername(string $username, ?int $excludeId = null): bool`**
+  - Checks for duplicate usernames
+  - Accepts an optional `$excludeId` to allow updating without self-collision
 
-| Method | Signature | Description |
-|---|---|---|
-| `getAll` | `(int $page, int $limit, ?int $userId, ?string $action, ?string $dateFrom, ?string $dateTo): array` | Paginated + filtered log fetch with `LIMIT`/`OFFSET`. |
-| `countAll` | `(?int $userId, ?string $action, ?string $dateFrom, ?string $dateTo): int` | Returns total row count for the same filters (used to compute total pages). |
+- **`getRoles(): array`**
+  - Fetches all rows from the `roles` table (`id`, `role_name`)
+  - Used to populate the role dropdown in the modal
 
 ---
 
-### 2. Controller Layer — `controllers/`
+### 2. Controller Layer
 
-#### [NEW] [BatchController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/BatchController.php)
+#### [MODIFY] [UserController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/UserController.php)
 
-Mirrors the structure of `ItemController.php`.
+Implement the full controller following the exact pattern of `CategoryController.php`:
 
-| Method | Description |
+- **`listUsers(): array`** — Returns all users via `User::getAll()`
+- **`getUser(int $id): array`** — Returns a single user by ID
+- **`getRoles(): array`** — Returns all roles for the dropdown
+- **`createUser(array $data, ?int $actorId): array`**
+  - Validates: `full_name`, `username`, `password` (required), `role_id`
+  - Checks for duplicate username via `existsUsername()`
+  - Calls `User::createUser()` and logs the action to `ActivityLog`
+- **`updateUser(int $id, array $data, ?int $actorId): array`**
+  - Validates all fields; `password` is optional on update
+  - Checks for duplicate username (excluding self)
+  - Calls `User::updateUser()` and logs the action
+- **`deleteUser(int $id, ?int $actorId): array`**
+  - Prevents deleting the currently logged-in user's own account
+  - Calls `User::countAdmins()` — blocks deletion if it would remove the last admin
+  - Calls `User::deleteUser()` and logs the action
+
+---
+
+### 3. AJAX Handler
+
+#### [MODIFY] [ajax/users.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/users.php)
+
+Replace the current stub with a full handler, following `ajax/categories.php` pattern exactly:
+
+- Require `requireLogin()` and `requireAdmin()` for all mutating (POST) actions
+- Parse `$_GET['action']` for GET, and `action` from POST body / JSON for POST
+- **GET actions:** `list`, `get?id=`, `roles`
+- **POST actions (CSRF validated):** `create`, `update`, `delete`
+- Dispatch to `UserController` methods, return `json_encode($response)`
+
+---
+
+### 4. View Layer
+
+#### [MODIFY] [views/users.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/users.php)
+
+Replace the placeholder with a full feature page. Match the exact structure and CSS classes of `views/categories.php`:
+
+**HTML Structure:**
+- Page header with title "User Management" + "Add User" button (`btn-teal`)
+- Search input (`userSearchInput`) to filter the table client-side
+- Responsive table (`usersTableBody`) with columns: `#`, `Full Name`, `Username`, `Role`, `Created`, `Actions`
+  - Role shown as a colored badge: teal for Admin, slate for Employee
+  - Actions column: Edit button (pencil icon) + Delete button (trash icon)
+- Loading spinner as the initial table state
+
+**Add/Edit Modal (`userModal`):**
+- Title changes between "Add User" / "Edit User"
+- Fields: Full Name, Username, Password (required on create, optional on edit with placeholder hint), Role dropdown (populated from `ajax/users.php?action=roles`)
+- Hidden `#userFormId` field, CSRF token hidden input
+- Cancel + Save buttons
+
+**Delete Confirmation Modal (`deleteUserModal`):**
+- Warning icon, confirmation message with user's name
+- Cancel + Delete (red) buttons
+
+**JavaScript (`<script>` block at end of file):**
+- On page load: `loadUsers()` → `fetch('ajax/users.php?action=list')` → render rows
+- `openAddUserBtn` click → reset form, set modal title to "Add User", open modal
+- Edit button click → fetch `ajax/users.php?action=get&id=X` → populate form, open modal
+- Form `submit` → POST to `ajax/users.php` with action `create` or `update`
+- Delete button click → open confirm modal → POST `action=delete`
+- `userSearchInput` → filter table rows by full name / username
+- Follow the exact same toast/alert pattern used in other views for success/error feedback
+
+---
+
+### 5. No Changes Required
+
+| File | Reason |
 |---|---|
-| `listBatches(?int $itemId)` | Delegates to `Batch::getAll()` |
-| `getBatch(int $id)` | Delegates to `Batch::getById()` |
-| `createBatch(array $data, ?int $userId)` | Validates, creates, logs to `activity_log` |
-| `updateBatch(int $id, array $data, ?int $userId)` | Validates, updates, logs |
-| `deleteBatch(int $id, ?int $userId)` | Deletes, logs |
-| `validateBatchData(array $data)` | Private validator — checks `item_id`, `batch_number`, `quantity`, `expiry_date` |
-
-#### [MODIFY] [ActivityLogController.php](file:///c:/xampp/htdocs/1st_term_proj_js/controllers/ActivityLogController.php)
-
-Replace the stub with a full implementation:
-
-| Method | Description |
-|---|---|
-| `listLogs(int $page, int $limit, ...)` | Calls `ActivityLog::getAll()`, returns data + pagination metadata (total, totalPages, currentPage) |
-
----
-
-### 3. AJAX Endpoints — `ajax/`
-
-#### [NEW] [batches.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/batches.php)
-
-Follows the exact structure of `ajax/items.php`:
-- `requireLogin()` + CSRF validation on POST
-- **GET actions:** `list` (optional `?item_id=`), `get` (`?id=`)
-- **POST actions:** `create`, `update`, `delete`
-
-#### [MODIFY] [activity_log.php](file:///c:/xampp/htdocs/1st_term_proj_js/ajax/activity_log.php)
-
-Replace the stub:
-- **GET action:** `list` with query params `page`, `limit`, `user_id`, `action`, `date_from`, `date_to`
-- Returns `{ success, data: [...], pagination: { total, totalPages, currentPage, limit } }`
-
----
-
-### 4. View Layer — `views/`
-
-#### [MODIFY] [batches.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/batches.php)
-
-Replace the placeholder with a full interactive view:
-
-- **Header bar**: Title, subtitle, "New Batch" button (opens modal)
-- **Filter bar**: Item dropdown (populated via AJAX from items list)
-- **Table** columns: `#`, `Batch No.`, `Item`, `Quantity`, `Expiry Date`, `Status`, `Created At`, `Actions`
-- **Status badges** using Tailwind classes:
-  - 🔴 `Expired` → `bg-red-100 text-red-700`
-  - 🟡 `Near Expiry` → `bg-amber-100 text-amber-700`
-  - 🟢 `Safe` → `bg-emerald-100 text-emerald-700`
-- **Batch modal** (Add/Edit): Fields — Item (dropdown), Batch Number, Quantity, Expiry Date
-- **Empty state** and **loading skeleton** rows consistent with Items view
-- All CRUD wired via Fetch API to `ajax/batches.php`
-
-#### [MODIFY] [activity_log.php](file:///c:/xampp/htdocs/1st_term_proj_js/views/activity_log.php)
-
-Replace the placeholder with a full paginated log viewer:
-
-- **Filter bar** at top: User dropdown, Action Type dropdown, Date From, Date To, "Apply Filters" button, "Reset" link
-- **Table** columns: `#`, `User`, `Item`, `Action`, `Old Qty`, `New Qty`, `Description`, `Timestamp`
-- **Action badges** with color coding (e.g. `create` → teal, `delete` → red, `stock_in` → green, `stock_out` → amber, `update` → blue)
-- **Pagination controls** at the bottom: Previous / page numbers / Next — built in vanilla JS
-- Loading state while fetching
-- All data fetched via `ajax/activity_log.php?action=list&page=1&...`
+| `index.php` | `requireAdmin()` already in place for `?page=users` |
+| `views/layout.php` | Sidebar link already wrapped in `if ($isAdmin)` check |
+| `config/session.php` | `requireAdmin()` already implemented |
+| `inventory_system.sql` | Schema already has `users` and `roles` tables |
 
 ---
 
 ## Verification Plan
 
-### Manual Testing Checklist
+### Manual Test Steps
 
-1. **Batches — Create**
-   - Add a batch with `expiry_date` in the past → badge renders **Expired** (red)
-   - Add a batch with `expiry_date` within 30 days → badge renders **Near Expiry** (amber)
-   - Add a batch with a far-future `expiry_date` → badge renders **Safe** (green)
+1. **As Admin:** Log in → navigate to `?page=users`
+   - ✅ Sidebar "Users" link is visible
+   - ✅ User table loads with all users
+   - ✅ Can create a new "Employee" user (password is hashed)
+   - ✅ Can edit user's name, username, role, or password
+   - ✅ Cannot delete own account (error message shown)
+   - ✅ Cannot delete the last admin (error message shown)
+   - ✅ Activity log records all create/update/delete actions
 
-2. **Batches — Edit/Delete**
-   - Edit a Safe batch's expiry date to the past → badge updates to Expired on reload
-   - Delete a batch → row disappears from table, no orphan data
+2. **As Employee:** Log in
+   - ✅ Sidebar "Users" link is **not visible**
+   - ✅ Accessing `?page=users` directly shows 403 Forbidden
+   - ✅ Posting to `ajax/users.php` with a mutating action returns a 403 error
 
-3. **Batches — Item Filter**
-   - Select a specific item in the filter dropdown → table shows only that item's batches
-
-4. **Activity Log — Pagination**
-   - Navigate through multiple pages → data changes correctly, page indicator updates
-   - Confirm total count matches number of entries in the DB
-
-5. **Activity Log — Filters**
-   - Filter by Action Type "delete" → only delete entries shown
-   - Filter by Date From/To range → only entries within range shown
-   - Combine User + Action filter → results respect both constraints
-   - Reset filters → all logs load again
-
-6. **Security**
-   - POST to `ajax/batches.php` without CSRF token → `403` response returned
-   - Unauthenticated GET to AJAX endpoints → redirected to login
-
----
-
-## Open Questions
-
-> [!IMPORTANT]
-> **Batch Number Format**: Should `batch_number` be free-text (e.g. "LOT-001") or auto-generated (e.g. `BATCH-YYYYMMDD-{id}`)? The current DB schema has `VARCHAR(50)`. The plan assumes **free-text input**, but an auto-generate option with a manual override could be added.
-
-> [!NOTE]
-> **Activity Log — User Filter Source**: The User dropdown in the filters needs a list of users. This will be fetched from the existing `ajax/users.php` endpoint (currently a stub). If that endpoint is not ready, the user filter will be temporarily omitted or the user list will be inline-fetched from the DB within the activity log endpoint.
+3. **Session Verification Milestone (from phase7.md):**
+   - Log in as Admin → create "Employee" user
+   - Log out → log in as Employee
+   - Confirm "User Management" link is hidden
+   - Confirm direct URL `?page=users` redirects or shows 403
