@@ -132,6 +132,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 4. Dashboard Initialization
     // ============================================================
+    // --- Shared Utility Functions ---
+    function formatCurrency(value) {
+        return '$' + Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
     const chartCanvas = document.getElementById('categoryStockChart');
     if (chartCanvas) {
         let categoryChart = null;
@@ -172,10 +184,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const diffDays = Math.floor(diffHours / 24);
             if (diffDays < 7) return `${diffDays}d ago`;
             return date.toLocaleDateString();
-        }
-
-        function formatCurrency(value) {
-            return '$' + Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
         function updateMetrics(metrics) {
@@ -268,13 +276,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }).join('');
         }
 
-        function escapeHtml(str) {
-            if (!str) return '';
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
-        }
-
         async function fetchDashboardData() {
             try {
                 const response = await fetch('ajax/dashboard.php');
@@ -307,7 +308,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // --- Tab Switching ---
         function switchTab(tabId) {
             document.querySelectorAll('.report-tab-content').forEach(el => el.classList.add('hidden'));
-            const target = document.getElementById('tab' + tabId.charAt(0).toUpperCase() + tabId.slice(1));
+            const targetId = 'tab' + tabId.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('');
+            const target = document.getElementById(targetId);
             if (target) target.classList.remove('hidden');
 
             reportTabBtns.forEach(btn => {
@@ -632,7 +634,7 @@ document.addEventListener('DOMContentLoaded', () => {
             printWindow.document.write(`
                 <!DOCTYPE html>
                 <html>
-                <head><title>${escapeHtml(title)} - InvControl</title>
+                <head><title>${escapeHtml(title)} - Inventory Management System</title>
                 ${styleHtml}
                 <style>
                     body { padding: 20px; font-family: 'Inter', sans-serif; }
@@ -651,7 +653,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <p style="color: #64748b; font-size: 13px;">Generated: ${new Date().toLocaleString()}</p>
                 <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 15px 0;">
                 ${table.outerHTML}
-                <p style="color: #94a3b8; font-size: 11px; margin-top: 20px; text-align: center;">InvControl Inventory System</p>
+                <p style="color: #94a3b8; font-size: 11px; margin-top: 20px; text-align: center;">Inventory Management System</p>
                 </body>
                 </html>
             `);
