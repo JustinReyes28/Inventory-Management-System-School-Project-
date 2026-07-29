@@ -116,10 +116,155 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // ============================================================
-    // 3. Dismissible Alert
-    // ============================================================
-    const alertCloseBtn = document.getElementById('alertCloseBtn');
+// ============================================================
+// 3. Notification System
+// ============================================================
+function escapeHtml(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+const notifContainer = document.getElementById('notifContainer');
+const notifBellBtn = document.getElementById('notifBellBtn');
+const notifDropdown = document.getElementById('notifDropdown');
+const notifBadge = document.getElementById('notifBadge');
+const notifList = document.getElementById('notifList');
+const notifMarkAllRead = document.getElementById('notifMarkAllRead');
+
+let notifData = null;
+
+const NOTIF_ICONS = {
+    'low_stock': 'bi-exclamation-triangle-fill text-amber-500',
+    'near_expiry': 'bi-clock-fill text-orange-500',
+    'stock_in': 'bi-box-arrow-in-down text-green-500',
+    'stock_out': 'bi-box-arrow-up text-red-500',
+    'create': 'bi-plus-circle-fill text-teal-500',
+    'delete': 'bi-trash-fill text-red-500',
+    'update': 'bi-pencil-fill text-blue-500',
+    'system': 'bi-info-circle-fill text-slate-500',
+};
+
+function getNotifIcon(type) {
+    return NOTIF_ICONS[type] || 'bi-bell-fill text-slate-500';
+}
+
+function updateNotifBadge(count) {
+    if (count > 0) {
+        notifBadge.classList.remove('hidden');
+        notifBadge.textContent = count > 9 ? '9+' : count;
+    } else {
+        notifBadge.classList.add('hidden');
+    }
+}
+
+function renderNotifications(notifications) {
+    if (!notifications || notifications.length === 0) {
+        notifList.innerHTML = '<div class="flex flex-col items-center justify-center py-10 text-slate-400"><i class="bi bi-check2-circle text-3xl mb-2"></i><p class="text-sm font-medium">You\'re all caught up</p><p class="text-xs mt-0.5">No new notifications</p></div>';
+        return;
+    }
+    notifList.innerHTML = notifications.map(function (n) {
+        var icon = getNotifIcon(n.type);
+        var isUnread = parseInt(n.is_read) === 0;
+        return '<div class="flex items-start gap-3 px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-gray-50 transition-colors notif-item ' + (isUnread ? 'bg-teal-50/40' : '') + '" data-id="' + n.id + '" data-link="' + escapeHtml(n.link || '') + '"><div class="flex-shrink-0 mt-0.5"><i class="bi ' + icon + ' text-base"></i></div><div class="flex-1 min-w-0"><p class="text-sm ' + (isUnread ? 'font-semibold text-slate-800' : 'font-medium text-slate-600') + ' truncate">' + escapeHtml(n.title) + '</p><p class="text-xs text-slate-400 truncate">' + escapeHtml(n.message || '') + '</p><p class="text-[11px] text-slate-400 mt-0.5">' + escapeHtml(n.timeago || '') + '</p></div>' + (isUnread ? '<span class="flex-shrink-0 w-2 h-2 bg-teal-500 rounded-full mt-2"></span>' : '') + '</div>';
+    }).join('');
+    document.querySelectorAll('.notif-item').forEach(function (el) {
+        el.addEventListener('click', function () {
+            handleNotifClick(this.dataset.id, this.dataset.link);
+        });
+    });
+}
+
+function renderNotifLoading() {
+    notifList.innerHTML = '<div class="flex flex-col items-center justify-center py-10 text-slate-400"><i class="bi bi-arrow-repeat text-2xl animate-spin"></i><p class="text-sm mt-2">Loading...</p></div>';
+}
+
+async function fetchNotifications() {
+    try {
+        var response = await fetch('ajax/notifications.php?action=list');
+        if (!response.ok) throw new Error('Network error');
+        var result = await response.json();
+        if (result.success) {
+            notifData = result;
+            updateNotifBadge(result.unread_count);
+            if (notifDropdown && !notifDropdown.classList.contains('hidden')) {
+                renderNotifications(result.notifications);
+            }
+        }
+    } catch (err) {
+        console.error('Failed to fetch notifications:', err);
+    }
+}
+
+function handleNotifClick(id, link) {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    fetch('ajax/notifications.php?action=mark_read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: id, csrf_token: csrfToken }),
+    }).then(function (r) { return r.json(); }).then(function () {
+        fetchNotifications();
+        if (link) window.location.href = link;
+    }).catch(function () {});
+}
+
+function handleNotifMarkAllRead() {
+    var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    fetch('ajax/notifications.php?action=mark_all_read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csrf_token: csrfToken }),
+    }).then(function (r) { return r.json(); }).then(function () {
+        fetchNotifications();
+    }).catch(function () {});
+}
+
+if (notifContainer && notifBellBtn && notifDropdown) {
+    renderNotifLoading();
+    fetchNotifications();
+
+    notifBellBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var isHidden = notifDropdown.classList.contains('hidden');
+        notifDropdown.classList.toggle('hidden');
+        notifDropdown.classList.toggle('block');
+        if (isHidden && notifData) {
+            renderNotifications(notifData.notifications);
+        } else if (isHidden) {
+            fetchNotifications().then(function () {
+                if (notifData) renderNotifications(notifData.notifications);
+            });
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!notifContainer.contains(e.target)) {
+            notifDropdown.classList.add('hidden');
+            notifDropdown.classList.remove('block');
+        }
+    });
+
+    if (notifMarkAllRead) {
+        notifMarkAllRead.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleNotifMarkAllRead();
+        });
+    }
+}
+
+setInterval(function () {
+    if (document.querySelector('.top-navbar')) {
+        fetchNotifications();
+    }
+}, 30000);
+
+// ============================================================
+// 4. Dismissible Alert
+// ============================================================
+const alertCloseBtn = document.getElementById('alertCloseBtn');
     if (alertCloseBtn) {
         alertCloseBtn.addEventListener('click', () => {
             const alert = alertCloseBtn.closest('.alert-container');
@@ -129,19 +274,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // ============================================================
-    // 4. Dashboard Initialization
-    // ============================================================
-    // --- Shared Utility Functions ---
+// ============================================================
+// 5. Dashboard Initialization
+// ============================================================
+// --- Shared Utility Functions ---
     function formatCurrency(value) {
         return '$' + Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function escapeHtml(str) {
-        if (!str) return '';
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
     }
 
     const chartCanvas = document.getElementById('categoryStockChart');
@@ -295,9 +433,9 @@ document.addEventListener('DOMContentLoaded', () => {
         dashboardInterval = setInterval(fetchDashboardData, 30000);
     }
 
-    // ============================================================
-    // 5. Reports Module
-    // ============================================================
+// ============================================================
+// 6. Reports Module
+// ============================================================
     const reportTabBtns = document.querySelectorAll('.report-tab-btn');
     if (reportTabBtns.length > 0) {
         let currentDays = 30;
@@ -677,5 +815,112 @@ document.addEventListener('DOMContentLoaded', () => {
         // --- Init Reports ---
         fetchOverview();
         fetchLowStockReport();
+    }
+
+    // ============================================================
+    // 7. Full Notifications Page
+    // ============================================================
+    var notifPageContainer = document.getElementById('notifPageContainer');
+    if (notifPageContainer) {
+        var notifPage = 1;
+        var notifPageLimit = 20;
+        var notifPagePrev = document.getElementById('notifPagePrev');
+        var notifPageNext = document.getElementById('notifPageNext');
+        var notifPageInfo = document.getElementById('notifPageInfo');
+        var notifPagePagination = document.getElementById('notifPagePagination');
+
+        function fetchNotifPage() {
+            notifPageContainer.innerHTML = '<div class="text-center py-12 text-slate-400"><i class="bi bi-arrow-repeat text-3xl animate-spin inline-block"></i><p class="mt-2 text-sm">Loading notifications...</p></div>';
+            fetch('ajax/notifications.php?action=list_all&page=' + notifPage + '&limit=' + notifPageLimit)
+                .then(function (r) { return r.json(); })
+                .then(function (result) {
+                    if (result.success) {
+                        renderNotifPage(result.notifications, result.pagination);
+                    } else {
+                        notifPageContainer.innerHTML = '<div class="text-center py-12 text-red-400 text-sm">' + escapeHtml(result.message) + '</div>';
+                    }
+                })
+                .catch(function () {
+                    notifPageContainer.innerHTML = '<div class="text-center py-12 text-red-400 text-sm">Failed to load notifications.</div>';
+                });
+        }
+
+        function renderNotifPage(notifications, pagination) {
+            if (!notifications || notifications.length === 0) {
+                notifPageContainer.innerHTML = '<div class="text-center py-16 text-slate-400"><i class="bi bi-check2-circle text-5xl mb-3"></i><p class="text-lg font-medium">You\'re all caught up</p><p class="text-sm mt-1">No notifications yet</p></div>';
+                if (notifPagePagination) notifPagePagination.classList.add('hidden');
+                return;
+            }
+            var iconMap = {
+                'low_stock': 'bi-exclamation-triangle-fill text-amber-500',
+                'near_expiry': 'bi-clock-fill text-orange-500',
+                'stock_in': 'bi-box-arrow-in-down text-green-500',
+                'stock_out': 'bi-box-arrow-up text-red-500',
+                'create': 'bi-plus-circle-fill text-teal-500',
+                'delete': 'bi-trash-fill text-red-500',
+                'update': 'bi-pencil-fill text-blue-500',
+                'system': 'bi-info-circle-fill text-slate-500',
+            };
+            var html = '<div class="space-y-2">';
+            notifications.forEach(function (n) {
+                var icon = iconMap[n.type] || 'bi-bell-fill text-slate-500';
+                var isUnread = parseInt(n.is_read) === 0;
+                html += '<div class="flex items-start gap-3 p-4 bg-white border border-gray-100 rounded-xl hover:shadow-sm transition-shadow cursor-pointer notif-page-item ' + (isUnread ? 'border-l-4 border-l-teal' : '') + '" data-id="' + n.id + '" data-link="' + escapeHtml(n.link || '') + '"><div class="flex-shrink-0 mt-0.5"><i class="bi ' + icon + ' text-xl"></i></div><div class="flex-1 min-w-0"><p class="text-sm ' + (isUnread ? 'font-semibold text-slate-800' : 'text-slate-600') + '">' + escapeHtml(n.title) + '</p><p class="text-sm text-slate-500 mt-0.5">' + escapeHtml(n.message || '') + '</p><p class="text-xs text-slate-400 mt-1">' + escapeHtml(n.timeago || n.created_at || '') + '</p></div>' + (isUnread ? '<span class="flex-shrink-0 w-2.5 h-2.5 bg-teal-500 rounded-full mt-2"></span>' : '') + '</div>';
+            });
+            html += '</div>';
+            notifPageContainer.innerHTML = html;
+
+            document.querySelectorAll('.notif-page-item').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    var id = this.dataset.id;
+                    var link = this.dataset.link;
+                    var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+                    fetch('ajax/notifications.php?action=mark_read', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: id, csrf_token: csrfToken }),
+                    }).then(function () {
+                        if (link) window.location.href = link;
+                        fetchNotifPage();
+                    }).catch(function () {});
+                });
+            });
+
+            if (pagination && notifPageInfo && notifPagePrev && notifPageNext) {
+                var totalPages = Math.ceil(pagination.total / notifPageLimit) || 1;
+                notifPageInfo.textContent = 'Page ' + notifPage + ' of ' + totalPages + ' (' + pagination.total + ' total)';
+                notifPagePrev.disabled = notifPage <= 1;
+                notifPageNext.disabled = notifPage >= totalPages;
+                if (notifPagePagination) notifPagePagination.classList.remove('hidden');
+            }
+        }
+
+        if (notifPagePrev) {
+            notifPagePrev.addEventListener('click', function () {
+                if (notifPage > 1) { notifPage--; fetchNotifPage(); }
+            });
+        }
+        if (notifPageNext) {
+            notifPageNext.addEventListener('click', function () {
+                notifPage++; fetchNotifPage();
+            });
+        }
+
+        var notifPageMarkAllRead = document.getElementById('notifPageMarkAllRead');
+        if (notifPageMarkAllRead) {
+            notifPageMarkAllRead.addEventListener('click', function () {
+                var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+                fetch('ajax/notifications.php?action=mark_all_read', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ csrf_token: csrfToken }),
+                }).then(function () {
+                    notifPage = 1;
+                    fetchNotifPage();
+                }).catch(function () {});
+            });
+        }
+
+        fetchNotifPage();
     }
 });

@@ -3,18 +3,21 @@
 require_once __DIR__ . '/../classes/Item.php';
 require_once __DIR__ . '/../classes/Category.php';
 require_once __DIR__ . '/../classes/ActivityLog.php';
+require_once __DIR__ . '/../classes/Notification.php';
 
 class ItemController
 {
     private $itemModel;
     private $categoryModel;
     private $activityLog;
+    private $notification;
 
     public function __construct()
     {
         $this->itemModel = new Item();
         $this->categoryModel = new Category();
         $this->activityLog = new ActivityLog();
+        $this->notification = new Notification();
     }
 
     public function listItems(?string $search = null, ?int $categoryId = null, bool $lowStockOnly = false): array
@@ -61,6 +64,13 @@ class ItemController
                 null,
                 $qty,
                 "Created new item '{$data['name']}' (SKU: {$data['sku']}) with initial quantity {$qty}"
+            );
+
+            $this->notification->createForAllUsers(
+                'create',
+                "New item created",
+                "'{$data['name']}' (SKU: {$data['sku']}) was added with quantity {$qty}",
+                'index.php?page=items'
             );
 
             return [
@@ -118,6 +128,41 @@ class ItemController
 
             $this->activityLog->log($userId, $id, $actionType, $oldQty, $newQty, $description);
 
+            $diff = $newQty - $oldQty;
+            if ($diff > 0) {
+                $this->notification->createForAllUsers(
+                    'stock_in',
+                    "Stock increased",
+                    "'{$data['name']}' stock increased by {$diff} to {$newQty}",
+                    'index.php?page=items'
+                );
+            } elseif ($diff < 0) {
+                $this->notification->createForAllUsers(
+                    'stock_out',
+                    "Stock decreased",
+                    "'{$data['name']}' stock decreased by " . abs($diff) . " to {$newQty}",
+                    'index.php?page=items'
+                );
+            } else {
+                $this->notification->createForAllUsers(
+                    'update',
+                    "Item updated",
+                    "'{$data['name']}' (SKU: {$data['sku']}) was updated",
+                    'index.php?page=items'
+                );
+            }
+
+            if ($newQty <= (int) $data['low_stock_threshold']) {
+                if (!$this->notification->hasRecentGlobalNotification('low_stock', 1800)) {
+                    $this->notification->createForAllUsers(
+                        'low_stock',
+                        "Low stock alert",
+                        "'{$data['name']}' is low on stock ({$newQty} remaining)",
+                        'index.php?page=items'
+                    );
+                }
+            }
+
             return [
                 'success' => true,
                 'message' => 'Item updated successfully.'
@@ -147,6 +192,13 @@ class ItemController
                 (int) $existing['quantity'],
                 0,
                 "Deleted item '{$existing['name']}' (SKU: {$existing['sku']})"
+            );
+
+            $this->notification->createForAllUsers(
+                'delete',
+                "Item deleted",
+                "'{$existing['name']}' (SKU: {$existing['sku']}) has been removed",
+                'index.php?page=items'
             );
 
             return [

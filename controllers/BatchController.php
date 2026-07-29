@@ -3,18 +3,21 @@
 require_once __DIR__ . '/../classes/Batch.php';
 require_once __DIR__ . '/../classes/Item.php';
 require_once __DIR__ . '/../classes/ActivityLog.php';
+require_once __DIR__ . '/../classes/Notification.php';
 
 class BatchController
 {
     private $batchModel;
     private $itemModel;
     private $activityLog;
+    private $notification;
 
     public function __construct()
     {
         $this->batchModel = new Batch();
         $this->itemModel = new Item();
         $this->activityLog = new ActivityLog();
+        $this->notification = new Notification();
     }
 
     public function listBatches(?int $itemId = null): array
@@ -57,6 +60,24 @@ class BatchController
                 (int) $data['quantity'],
                 "Created batch '{$data['batch_number']}' for item '{$item['name']}' with quantity {$data['quantity']}, expiring {$data['expiry_date']}"
             );
+
+            $this->notification->createForAllUsers(
+                'create',
+                "New batch created",
+                "Batch '{$data['batch_number']}' for '{$item['name']}' ({$data['quantity']} units, expires {$data['expiry_date']})",
+                'index.php?page=batches'
+            );
+
+            $expiryDate = \DateTime::createFromFormat('Y-m-d', $data['expiry_date']);
+            $thirtyDaysFromNow = (new \DateTime())->modify('+30 days');
+            if ($expiryDate <= $thirtyDaysFromNow && $expiryDate >= new \DateTime()) {
+                $this->notification->createForAllUsers(
+                    'near_expiry',
+                    "Batch expiring soon",
+                    "Batch '{$data['batch_number']}' for '{$item['name']}' expires on {$data['expiry_date']}",
+                    'index.php?page=batches'
+                );
+            }
 
             return [
                 'success' => true,
@@ -101,6 +122,13 @@ class BatchController
                 "Updated batch '{$data['batch_number']}' for item '{$item['name']}' — quantity: {$existing['quantity']} → {$data['quantity']}, expiry: {$existing['expiry_date']} → {$data['expiry_date']}"
             );
 
+            $this->notification->createForAllUsers(
+                'update',
+                "Batch updated",
+                "Batch '{$data['batch_number']}' for '{$item['name']}' was updated",
+                'index.php?page=batches'
+            );
+
             return [
                 'success' => true,
                 'message' => 'Batch updated successfully.',
@@ -130,6 +158,13 @@ class BatchController
                 (int) $existing['quantity'],
                 0,
                 "Deleted batch '{$existing['batch_number']}' for item '{$existing['item_name']}'"
+            );
+
+            $this->notification->createForAllUsers(
+                'delete',
+                "Batch deleted",
+                "Batch '{$existing['batch_number']}' for '{$existing['item_name']}' has been removed",
+                'index.php?page=batches'
             );
 
             return [
