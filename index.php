@@ -36,6 +36,7 @@ $allowedPages = [
     'activity_log',
     'users',
     'reports',
+    'notifications',
     'login'
 ];
 

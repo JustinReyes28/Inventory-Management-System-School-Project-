@@ -1,6 +1,6 @@
 # Inventory Management System
 
-A PHP-based web application for managing product inventory with role-based access, activity logging, and expiry/batch tracking. Built with Bootstrap 5 for a responsive interface.
+A PHP-based web application for managing product inventory with role-based access, activity logging, and expiry/batch tracking. Built with Tailwind CSS for a responsive interface.
 
 ## Features
 
@@ -90,8 +90,7 @@ A PHP-based web application for managing product inventory with role-based acces
 │   └── public/
 │       ├── assets/                # Static assets (images, fonts)
 │       ├── css/
-│       │   ├── style.css
-│       │   └── bootstrap-overrides.css
+│       │   └── style.css
 │       └── js/
 │           ├── app.js
 │           └── main.js
@@ -108,7 +107,7 @@ A PHP-based web application for managing product inventory with role-based acces
 - **Backend**: PHP 8.2
 - **Database**: MySQL 8.0
 - **Frontend**: HTML5, CSS3, JavaScript (ES6+)
-- **UI Framework**: Bootstrap 5
+- **UI Framework**: Tailwind CSS v3 (Play CDN)
 - **Server**: XAMPP (Apache)
 
 ## Development
@@ -117,7 +116,7 @@ A PHP-based web application for managing product inventory with role-based acces
 
 - **PHP**: PSR-12
 - **JavaScript**: ES6+, camelCase naming
-- **CSS**: BEM naming convention with Bootstrap
+- **CSS**: Utility-first with Tailwind CSS, supplemented by custom CSS for layout/sidebar
 
 ### Git Workflow
 

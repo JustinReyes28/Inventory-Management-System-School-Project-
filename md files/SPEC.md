@@ -2,7 +2,7 @@
 
 ## Project Specifications
 
-This document outlines the feature scope, technical requirements, and constraints for the PHP/Bootstrap web application.
+This document outlines the feature scope, technical requirements, and constraints for the PHP/tailwind web application.
 
 ## Technology Stack
 
@@ -21,7 +21,7 @@ This document outlines the feature scope, technical requirements, and constraint
 | HTML5      | -       | Structure     |
 | CSS3       | -       | Styling       |
 | JavaScript | ES6+    | Interactivity |
-| Bootstrap  | 5.x     | UI framework  |
+| tailwind   | 5.x     | UI framework  |
 
 ### Development Tools
 

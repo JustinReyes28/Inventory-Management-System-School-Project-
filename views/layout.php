@@ -4,13 +4,14 @@ require_once __DIR__ . '/../config/session.php';
 
 // Page Title Mapping
 $pageTitles = [
-    'dashboard'    => 'Dashboard Overview',
-    'items'        => 'Inventory Items',
-    'categories'   => 'Category Management',
-    'batches'      => 'Batch & Expiry Tracking',
+    'dashboard' => 'Dashboard Overview',
+    'items' => 'Inventory Items',
+    'categories' => 'Category Management',
+    'batches' => 'Batch & Expiry Tracking',
     'activity_log' => 'System Activity Logs',
-    'users'        => 'User Management',
-    'reports'      => 'Analytics & Reports',
+    'users' => 'User Management',
+    'reports' => 'Analytics & Reports',
+    'notifications' => 'Notifications',
 ];
 
 $currentTitle = $pageTitles[$page] ?? 'Dashboard Overview';
@@ -22,7 +23,7 @@ $isAdmin = strtolower($userRole) === 'admin';
 $nameParts = explode(' ', trim($userName));
 $initials = strtoupper(substr($nameParts[0], 0, 1) . (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : ''));
 
-$pageTitle = $currentTitle . ' - InvControl';
+$pageTitle = $currentTitle . ' - IMS';
 include __DIR__ . '/header.php';
 ?>
 
@@ -35,7 +36,7 @@ include __DIR__ . '/header.php';
                 <div class="sidebar-brand-icon">
                     <i class="bi bi-box-seam-fill"></i>
                 </div>
-                <span class="sidebar-brand-text">InvControl</span>
+                <span class="sidebar-brand-text">IMS</span>
             </a>
         </div>
 
@@ -63,7 +64,8 @@ include __DIR__ . '/header.php';
                 </a>
             </li>
             <li class="nav-item">
-                <a href="index.php?page=categories" class="nav-link-custom <?= $page === 'categories' ? 'active' : '' ?>">
+                <a href="index.php?page=categories"
+                    class="nav-link-custom <?= $page === 'categories' ? 'active' : '' ?>">
                     <i class="bi bi-tags-fill"></i>
                     <span class="nav-text">Categories</span>
                 </a>
@@ -75,7 +77,8 @@ include __DIR__ . '/header.php';
                 </a>
             </li>
             <li class="nav-item">
-                <a href="index.php?page=activity_log" class="nav-link-custom <?= $page === 'activity_log' ? 'active' : '' ?>">
+                <a href="index.php?page=activity_log"
+                    class="nav-link-custom <?= $page === 'activity_log' ? 'active' : '' ?>">
                     <i class="bi bi-journal-text"></i>
                     <span class="nav-text">Activity Log</span>
                 </a>
@@ -99,6 +102,9 @@ include __DIR__ . '/header.php';
         </ul>
     </nav>
 
+    <!-- Sidebar Backdrop for Offcanvas (Mobile) -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
     <!-- Main Content Wrapper -->
     <div id="content-wrapper">
         <!-- Top Navbar -->
@@ -113,31 +119,54 @@ include __DIR__ . '/header.php';
             <div class="flex items-center gap-3">
                 <!-- Search input (Static UI) -->
                 <div class="hidden md:block" style="width: 220px;">
-                    <input type="text" class="w-full px-3 py-1.5 text-sm border rounded-full bg-gray-50 border-gray-200 text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30" placeholder="Search inventory...">
+                    <input type="text"
+                        class="w-full px-3 py-1.5 text-sm border rounded-full bg-gray-50 border-gray-200 text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                        placeholder="Search inventory...">
                 </div>
 
-                <!-- Notifications Badge (Static) -->
-                <div class="relative">
-                    <button class="bg-transparent border-none text-current p-1 cursor-pointer" type="button" title="Notifications">
+                <!-- Notifications Dropdown -->
+                <div class="relative" id="notifContainer">
+                    <button id="notifBellBtn"
+                        class="bg-transparent border-none text-current p-1 cursor-pointer relative" type="button"
+                        title="Notifications">
                         <i class="bi bi-bell text-lg"></i>
-                        <span class="absolute top-0 left-full -translate-x-1/2 -translate-y-1/2 p-1 bg-red-500 border-2 border-white rounded-full"></span>
+                        <span id="notifBadge"
+                            class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-bold rounded-full px-1 leading-none"></span>
                     </button>
+
+                    <div id="notifDropdown"
+                        class="hidden absolute right-0 top-full mt-2 w-[360px] bg-white rounded-xl shadow-lg border-2 border-slate-200 z-50">
+                        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                            <strong class="text-sm text-slate-800">Notifications</strong>
+                            <button id="notifMarkAllRead"
+                                class="text-xs text-teal-600 hover:text-teal-700 font-medium bg-transparent border-none cursor-pointer">Mark all as read</button>
+                        </div>
+                        <div id="notifList" class="max-h-[400px] overflow-y-auto">
+                        </div>
+                        <a href="index.php?page=notifications"
+                            class="block text-center py-2.5 text-sm text-teal-600 hover:text-teal-700 font-medium border-t border-gray-100 no-underline hover:bg-gray-50 rounded-b-xl transition-colors">
+                            View all notifications
+                        </a>
+                    </div>
                 </div>
 
                 <!-- User Dropdown Menu -->
                 <div class="relative">
-                    <button id="userDropdownToggle" class="bg-transparent border-none p-0 flex items-center gap-2 cursor-pointer" type="button">
+                    <button id="userDropdownToggle"
+                        class="bg-transparent border-none p-0 flex items-center gap-2 cursor-pointer" type="button">
                         <div class="avatar-circle" style="width: 34px; height: 34px; font-size: 0.85rem;">
                             <?= htmlspecialchars($initials) ?>
                         </div>
                     </button>
-                    <div id="userDropdownMenu" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
+                    <div id="userDropdownMenu"
+                        class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
                         <div class="px-4 py-2">
                             <strong class="text-sm text-slate-800"><?= htmlspecialchars($userName) ?></strong><br>
                             <small class="text-xs text-slate-500"><?= htmlspecialchars($userRole) ?></small>
                         </div>
                         <hr class="my-1 border-gray-100">
-                        <a href="index.php?action=logout" class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 no-underline">
+                        <a href="index.php?action=logout"
+                            class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 no-underline">
                             <i class="bi bi-box-arrow-right"></i> Sign Out
                         </a>
                     </div>
