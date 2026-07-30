@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../classes/Item.php';
+require_once __DIR__ . '/../classes/Batch.php';
 require_once __DIR__ . '/../classes/ActivityLog.php';
 require_once __DIR__ . '/../classes/Notification.php';
 
@@ -13,6 +14,7 @@ header('Content-Type: application/json');
 $item = new Item();
 $activityLog = new ActivityLog();
 $notification = new Notification();
+$batch = new Batch();
 
 $stockByCategory = $item->getStockByCategory();
 $chartLabels = [];
@@ -44,17 +46,7 @@ if (!$notification->hasRecentGlobalNotification('low_stock', 3600)) {
 }
 
 // Periodic check: near expiry notifications (max 1 per batch per 6 hours)
-$pdo = getDBConnection();
-$expiringBatchesStmt = $pdo->prepare('
-    SELECT b.id, b.batch_number, b.expiry_date, i.name AS item_name
-    FROM batches b
-    JOIN items i ON b.item_id = i.id
-    WHERE b.expiry_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
-    AND i.is_deleted = 0
-    ORDER BY b.expiry_date ASC
-');
-$expiringBatchesStmt->execute();
-$expiringBatches = $expiringBatchesStmt->fetchAll();
+$expiringBatches = $batch->getNearExpiry(30);
 
 foreach ($expiringBatches as $eb) {
     if (!$notification->hasRecentNotificationByMessage('near_expiry', $eb['batch_number'], 21600)) {

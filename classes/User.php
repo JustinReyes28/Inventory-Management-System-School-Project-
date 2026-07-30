@@ -1,139 +1,175 @@
 <?php
-// User class for authentication and account queries
 
 require_once __DIR__ . '/../config/db.php';
 
 class User
 {
-    private $pdo;
+    private $myDB;
+    private $conn;
 
     public function __construct()
     {
-        $this->pdo = getDBConnection();
+        $this->myDB = new myDB(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+        $this->conn = $this->myDB->getConn();
     }
 
     public function login(string $username, string $password)
     {
-        $stmt = $this->pdo->prepare('
-            SELECT u.id, u.full_name, u.username, u.password_hash, u.role_id, r.role_name AS role
-            FROM users u
-            JOIN roles r ON u.role_id = r.id
-            WHERE u.username = :username
-            LIMIT 1
-        ');
+        try {
+            $stmt = $this->conn->prepare('
+                SELECT u.id, u.full_name, u.username, u.password_hash, u.role_id, r.role_name AS role
+                FROM users u
+                JOIN roles r ON u.role_id = r.id
+                WHERE u.username = ?
+                LIMIT 1
+            ');
+            $stmt->bind_param('s', $username);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $user = $result->fetch_assoc();
 
-        $stmt->execute(['username' => $username]);
-        $user = $stmt->fetch();
+            if ($user && password_verify($password, $user['password_hash'])) {
+                unset($user['password_hash']);
+                return $user;
+            }
 
-        if ($user && password_verify($password, $user['password_hash'])) {
-            unset($user['password_hash']);
-            return $user;
+            return false;
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
         }
-
-        return false;
     }
 
     public function getUserById(int $id)
     {
-        $stmt = $this->pdo->prepare('
-            SELECT u.id, u.full_name, u.username, u.role_id, r.role_name AS role, u.created_at
-            FROM users u
-            JOIN roles r ON u.role_id = r.id
-            WHERE u.id = :id
-            LIMIT 1
-        ');
-        $stmt->execute(['id' => $id]);
-        return $stmt->fetch();
+        try {
+            $stmt = $this->conn->prepare('
+                SELECT u.id, u.full_name, u.username, u.role_id, r.role_name AS role, u.created_at
+                FROM users u
+                JOIN roles r ON u.role_id = r.id
+                WHERE u.id = ?
+                LIMIT 1
+            ');
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            return $result->fetch_assoc() ?: null;
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
+        }
     }
 
     public function getAll(): array
     {
-        $stmt = $this->pdo->prepare('
-            SELECT u.id, u.full_name, u.username, r.role_name AS role, u.created_at
-            FROM users u
-            JOIN roles r ON u.role_id = r.id
-            ORDER BY u.full_name ASC
-        ');
-        $stmt->execute();
-        return $stmt->fetchAll();
+        try {
+            $stmt = $this->conn->prepare('
+                SELECT u.id, u.full_name, u.username, r.role_name AS role, u.created_at
+                FROM users u
+                JOIN roles r ON u.role_id = r.id
+                ORDER BY u.full_name ASC
+            ');
+            $stmt->execute();
+            $result = $stmt->get_result();
+            return $result->fetch_all(MYSQLI_ASSOC);
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
+        }
     }
 
     public function createUser(string $fullName, string $username, string $password, int $roleId): int|false
     {
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $this->pdo->prepare('
-            INSERT INTO users (full_name, username, password_hash, role_id)
-            VALUES (:full_name, :username, :password_hash, :role_id)
-        ');
-        $success = $stmt->execute([
-            'full_name'     => $fullName,
-            'username'      => $username,
-            'password_hash' => $hash,
-            'role_id'       => $roleId,
-        ]);
-        return $success ? (int) $this->pdo->lastInsertId() : false;
+        try {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $this->conn->prepare('
+                INSERT INTO users (full_name, username, password_hash, role_id)
+                VALUES (?, ?, ?, ?)
+            ');
+            $stmt->bind_param('sssi', $fullName, $username, $hash, $roleId);
+            $stmt->execute();
+            return $stmt->affected_rows > 0 ? $this->conn->insert_id : false;
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
+        }
     }
 
     public function updateUser(int $id, string $fullName, string $username, int $roleId, ?string $password = null): bool
     {
-        if (!empty($password)) {
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $this->pdo->prepare('
-                UPDATE users SET full_name = :full_name, username = :username, password_hash = :password_hash, role_id = :role_id
-                WHERE id = :id
-            ');
-            return $stmt->execute([
-                'full_name'     => $fullName,
-                'username'      => $username,
-                'password_hash' => $hash,
-                'role_id'       => $roleId,
-                'id'            => $id,
-            ]);
+        try {
+            if (!empty($password)) {
+                $hash = password_hash($password, PASSWORD_DEFAULT);
+                $stmt = $this->conn->prepare('
+                    UPDATE users SET full_name = ?, username = ?, password_hash = ?, role_id = ?
+                    WHERE id = ?
+                ');
+                $stmt->bind_param('sssii', $fullName, $username, $hash, $roleId, $id);
+            } else {
+                $stmt = $this->conn->prepare('
+                    UPDATE users SET full_name = ?, username = ?, role_id = ?
+                    WHERE id = ?
+                ');
+                $stmt->bind_param('ssii', $fullName, $username, $roleId, $id);
+            }
+            $stmt->execute();
+            return $stmt->affected_rows >= 0;
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
         }
-
-        $stmt = $this->pdo->prepare('
-            UPDATE users SET full_name = :full_name, username = :username, role_id = :role_id
-            WHERE id = :id
-        ');
-        return $stmt->execute([
-            'full_name' => $fullName,
-            'username'  => $username,
-            'role_id'   => $roleId,
-            'id'        => $id,
-        ]);
     }
 
     public function deleteUser(int $id): bool
     {
-        $stmt = $this->pdo->prepare('DELETE FROM users WHERE id = :id');
-        return $stmt->execute(['id' => $id]);
+        try {
+            $stmt = $this->conn->prepare('DELETE FROM users WHERE id = ?');
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            return $stmt->affected_rows > 0;
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
+        }
     }
 
     public function countAdmins(): int
     {
-        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM users WHERE role_id = 1');
-        $stmt->execute();
-        return (int) $stmt->fetchColumn();
+        try {
+            $stmt = $this->conn->prepare('SELECT COUNT(*) FROM users WHERE role_id = 1');
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $row = $result->fetch_row();
+            return (int) $row[0];
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
+        }
     }
 
     public function existsUsername(string $username, ?int $excludeId = null): bool
     {
-        if ($excludeId !== null) {
-            $stmt = $this->pdo->prepare('
-                SELECT COUNT(*) FROM users WHERE username = :username AND id != :exclude_id
-            ');
-            $stmt->execute(['username' => $username, 'exclude_id' => $excludeId]);
-        } else {
-            $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM users WHERE username = :username');
-            $stmt->execute(['username' => $username]);
+        try {
+            if ($excludeId !== null) {
+                $stmt = $this->conn->prepare('
+                    SELECT COUNT(*) FROM users WHERE username = ? AND id != ?
+                ');
+                $stmt->bind_param('si', $username, $excludeId);
+            } else {
+                $stmt = $this->conn->prepare('SELECT COUNT(*) FROM users WHERE username = ?');
+                $stmt->bind_param('s', $username);
+            }
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $row = $result->fetch_row();
+            return (int) $row[0] > 0;
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
         }
-        return (int) $stmt->fetchColumn() > 0;
     }
 
     public function getRoles(): array
     {
-        $stmt = $this->pdo->prepare('SELECT id, role_name FROM roles ORDER BY id ASC');
-        $stmt->execute();
-        return $stmt->fetchAll();
+        try {
+            $stmt = $this->conn->prepare('SELECT id, role_name FROM roles ORDER BY id ASC');
+            $stmt->execute();
+            $result = $stmt->get_result();
+            return $result->fetch_all(MYSQLI_ASSOC);
+        } catch (Exception $e) {
+            die("Error: " . $e->getMessage());
+        }
     }
 }

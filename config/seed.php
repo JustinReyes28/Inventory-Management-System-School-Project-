@@ -1,33 +1,37 @@
 <?php
-// Seeder for initial Admin user setup
+
 require_once __DIR__ . '/db.php';
 
 try {
-    $pdo = getDBConnection();
+    $myDB = new myDB(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+    $conn = $myDB->getConn();
 
     // Check if roles exist, insert default roles if missing
-    $stmt = $pdo->query('SELECT COUNT(*) FROM roles');
-    if ($stmt->fetchColumn() == 0) {
-        $pdo->exec("INSERT INTO roles (id, role_name) VALUES (1, 'Admin'), (2, 'Employee')");
+    $stmt = $conn->query('SELECT COUNT(*) FROM roles');
+    $row = $stmt->fetch_row();
+    if ($row[0] == 0) {
+        $conn->query("INSERT INTO roles (id, role_name) VALUES (1, 'Admin'), (2, 'Employee')");
         echo "<p>Roles seeded successfully.</p>";
     }
 
     // Check if admin user exists
-    $stmt = $pdo->prepare('SELECT COUNT(*) FROM users WHERE username = :username');
-    $stmt->execute(['username' => 'admin']);
+    $stmt = $conn->prepare('SELECT COUNT(*) FROM users WHERE username = ?');
+    $adminUsername = 'admin';
+    $stmt->bind_param('s', $adminUsername);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $countRow = $result->fetch_row();
 
-    if ($stmt->fetchColumn() == 0) {
+    if ($countRow[0] == 0) {
         $hash = password_hash('Admin@1234', PASSWORD_BCRYPT);
-        $insert = $pdo->prepare('
-            INSERT INTO users (full_name, username, password_hash, role_id) 
-            VALUES (:full_name, :username, :password_hash, :role_id)
+        $insert = $conn->prepare('
+            INSERT INTO users (full_name, username, password_hash, role_id)
+            VALUES (?, ?, ?, ?)
         ');
-        $insert->execute([
-            'full_name' => 'System Administrator',
-            'username' => 'admin',
-            'password_hash' => $hash,
-            'role_id' => 1
-        ]);
+        $fullName = 'System Administrator';
+        $roleId = 1;
+        $insert->bind_param('sssi', $fullName, $adminUsername, $hash, $roleId);
+        $insert->execute();
         echo "<div style='font-family: sans-serif; padding: 20px; background: #e6fffa; border: 1px solid #20c9a6; border-radius: 8px;'>";
         echo "<h2 style='color: #0d9488;'>Database Seeded Successfully!</h2>";
         echo "<p>Default admin account created:</p>";
