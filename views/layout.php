@@ -117,12 +117,6 @@ include __DIR__ . '/header.php';
             </div>
 
             <div class="flex items-center gap-3">
-                <!-- Search input (Static UI) -->
-                <div class="hidden md:block" style="width: 220px;">
-                    <input type="text"
-                        class="w-full px-3 py-1.5 text-sm border rounded-full bg-gray-50 border-gray-200 text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                        placeholder="Search inventory...">
-                </div>
 
                 <!-- Notifications Dropdown -->
                 <div class="relative" id="notifContainer">
@@ -139,7 +133,8 @@ include __DIR__ . '/header.php';
                         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
                             <strong class="text-sm text-slate-800">Notifications</strong>
                             <button id="notifMarkAllRead"
-                                class="text-xs text-teal-600 hover:text-teal-700 font-medium bg-transparent border-none cursor-pointer">Mark all as read</button>
+                                class="text-xs text-teal-600 hover:text-teal-700 font-medium bg-transparent border-none cursor-pointer">Mark
+                                all as read</button>
                         </div>
                         <div id="notifList" class="max-h-[400px] overflow-y-auto">
                         </div>

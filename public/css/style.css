@@ -488,8 +488,6 @@ body.sidebar-collapsed #content-wrapper {
   #sidebarBackdrop,
   #lowStockCategoryFilter,
   .expiry-pill,
-  [id^="export"],
-  [id^="print"],
   .no-print {
     display: none !important;
   }

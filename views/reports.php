@@ -67,14 +67,6 @@
                         <option value="">All Categories</option>
                     </select>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" id="printLowStock" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer" title="Quick Print">
-                        <i class="bi bi-printer"></i> Print
-                    </button>
-                    <button type="button" id="exportLowStockCsv" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal rounded-lg hover:bg-teal-hover transition-colors cursor-pointer">
-                        <i class="bi bi-download"></i> Export CSV
-                    </button>
-                </div>
             </div>
             <div class="table-responsive-wrapper">
                 <table class="w-full text-sm">
@@ -117,14 +109,6 @@
                         <button type="button" class="expiry-pill px-3 py-1 text-xs font-semibold rounded-full border cursor-pointer bg-white text-slate-600 border-slate-200 hover:bg-slate-50" data-days="90">90 Days</button>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" id="printExpiry" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer" title="Quick Print">
-                        <i class="bi bi-printer"></i> Print
-                    </button>
-                    <button type="button" id="exportExpiryCsv" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal rounded-lg hover:bg-teal-hover transition-colors cursor-pointer">
-                        <i class="bi bi-download"></i> Export CSV
-                    </button>
-                </div>
             </div>
             <div class="table-responsive-wrapper">
                 <table class="w-full text-sm">
@@ -154,14 +138,6 @@
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div class="flex items-center gap-3">
                     <h6 class="font-bold mb-0">User Activity Breakdown</h6>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" id="printActivity" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer" title="Quick Print">
-                        <i class="bi bi-printer"></i> Print
-                    </button>
-                    <button type="button" id="exportActivityCsv" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal rounded-lg hover:bg-teal-hover transition-colors cursor-pointer">
-                        <i class="bi bi-download"></i> Export CSV
-                    </button>
                 </div>
             </div>
             <div class="table-responsive-wrapper">
